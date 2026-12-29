@@ -10,10 +10,11 @@ const CFG={
  charge:1200, full:.92, launch:14, boost:6,
  base:1000, step:6, floor:400, height:1.2,
  windows:[40,90,150], shrink:.0035, min:.65, easy:3, widen:2, limit:.45,
- mult:[1,.985,.96,.85], gain:.3, cap:22, drag:.02, slope:.0019, sink:4,
+ mult:[1,.985,.96], losses:[.85,.72,.49,.35], gain:.3, cap:22, drag:.02, slope:.0019, sink:4,
  start:13, safe:7, gap:14, spread:9, warn:2, windAt:25, squidAt:40,
  whale:1.5, bonus:2, whaleCap:24, wind:.8, spins:3, squid:1.5, extra:1,
- levels:[0,100,210,400,700,1000,1900], names:['조약돌','윤돌','물결돌','수정','황금 돌','무지개 오팔','우주 돌'],
+ levels:[0,100,180,400,700,1000,1900], names:['조약돌','윤돌','물결돌','수정','황금 돌','무지개 오팔','우주 돌'],
+ radius:62, ringSpeed:.16, perspective:.45, mark:260,
  morph:520, quiet:200, particles:32,
  seas:[250,600,1000], freeze:45, result:720, lock:400, retryHold:180, audioLimit:200, ready:900
 }
@@ -53,9 +54,25 @@ function flight(n,start,type=0,spin=0){
  const w=CFG.windows.map(ms=>Math.min(T*CFG.limit,ms*s))
  return {n,start,T,at:start+T,w,type,spin}
 }
+function grade(f,delta){
+ const a=delta==null?Infinity:Math.abs(delta)-1e-7
+ return a<=f.w[0]?0:a<=f.w[1]?1:a<=f.w[2]?2:3
+}
+function target(f,t){
+ const r=CFG.radius+(f.at-t)*CFG.ringSpeed
+ const half=f.w[0]*CFG.ringSpeed
+ return {r,inner:CFG.radius-half,outer:CFG.radius+half,k:grade(f,t-f.at)}
+}
+function stamp(g,f,t){
+ g.trace={t,r:target(f,t).r}
+ f.error=t-f.at
+}
+function travel(g,t){
+ return g.scrolled+(distance(g,t)-g.d)*[1,.61,.38,.2][Math.min(g.streak,3)]
+}
 function launch(q,day,start=0){
  return {level:0,v:CFG.launch+CFG.boost*q,day,events:course(day),f:flight(1,start),
-  d:0,from:start,count:0,combo:0,best:0,early:0,late:0,missed:0}
+  d:0,from:start,count:0,combo:0,best:0,early:0,late:0,missed:0,streak:0,scrolled:0}
 }
 function distance(g,t){
  return g.d+g.v*((g.end??t)-g.from)/1000
@@ -63,7 +80,7 @@ function distance(g,t){
 function land(g){
  const f=g.f
  // 입력이 늦어도 다음 도약은 이 시각에 시작한다.
- g.wait=f
+ g.contact=g.wait=f
  g.count=f.n
  if(f.error!=null)judge(g,f.at)
  const n=f.n+1, spin=f.spin>1?f.spin-1:0
@@ -71,8 +88,7 @@ function land(g){
  g.f=flight(n,f.at,type,spin||(type===2?CFG.spins:0))
 }
 function judge(g,t){
- const f=g.wait, e=f.error, a=e==null?Infinity:Math.abs(e)-1e-7
- const k=a<=f.w[0]?0:a<=f.w[1]?1:a<=f.w[2]?2:3
+ const f=g.wait, e=f.error, k=grade(f,e)
  if(e==null)g.missed++
  if(k&&e<0)g.early++
  if(k&&e>0)g.late++
@@ -80,13 +96,16 @@ function judge(g,t){
  g.best=Math.max(g.best,g.combo)
  const jet=f.type===1&&!k
  const extra=jet?CFG.bonus:(f.type===3&&!k||f.spin===1&&g.combo>=CFG.spins)?CFG.extra:0
+ g.scrolled=travel(g,t)
  g.d=distance(g,t)
+ g.streak=k===3?g.streak+1:0
  g.from=t
  const cap=jet?CFG.whaleCap:CFG.cap, before=g.v
- const base=before*CFG.mult[k]+(k?0:CFG.gain)
+ const mult=g.streak?CFG.losses[Math.min(g.streak,CFG.losses.length)-1]:CFG.mult[k]
+ const base=before*mult+(k?0:CFG.gain)
  g.v=Math.min(cap,base+extra)-(CFG.drag+CFG.slope*f.n)
  const bonus=g.v>before?Math.min(extra,Math.max(0,cap-base)):0
- g.hit={t,k,e,jet,extra,bonus,n:f.n}
+ g.hit={t,k,e,before,jet,extra,bonus,n:f.n}
  g.wait=null
  if(g.v<CFG.sink)g.end=t
 }
@@ -96,7 +115,7 @@ function advance(g,t,tap=false){
    const f=g.wait, deadline=f.at+f.w[2]
    if(t>deadline)judge(g,deadline)
    else{
-    if(tap) { f.error=t-f.at; judge(g,t) }
+    if(tap) { stamp(g,f,t); judge(g,t) }
     return
    }
   }else{
@@ -104,7 +123,7 @@ function advance(g,t,tap=false){
    if(t<f.at){
     if(!tap)return
     if(t>=f.start+f.T/2){
-     if(f.error==null)f.error=t-f.at
+     if(f.error==null)stamp(g,f,t)
     }else if(g.hit&&g.hit.e==null){
      // 늦은 창을 놓친 뒤 첫 톡은 이전 착수의 안내에만 쓴다.
      g.hit.e=t-f.start
@@ -151,17 +170,21 @@ const $=s=>document.querySelector(s), canvas=$('canvas'), panel=$('section'), so
 const C=CFG, ink='#092e49', cream='#fff9e6', gold='#ffdb47', red='#ff5647', white='#fff', aqua='#65ffe7'
 const motion=matchMedia('(prefers-reduced-motion: reduce)').matches
 const {sin,cos,min,max,PI,floor}=Math, tau=2*PI, clamp=x=>min(1,max(0,x))
-let c=canvas.getContext('2d'), W,H,L,S
+let c=canvas.getContext('2d'), W=0,H=0,L=0,S=0
 function resize(){
  const r=min(2.5,devicePixelRatio), w=canvas.clientWidth,h=canvas.clientHeight
+ if(!w||!h){S=0;return}
  S=min(w/390,h/618,1.65)
  W=w/S; H=h/S; L=(390-W)/2
  canvas.width=w*r; canvas.height=h*r
  c.setTransform(S*r,0,0,S*r,-L*S*r,0)
  place(sound,330,12,48,48)
+ place(post,244,H*.5+207,126,72)
 }
 function place(el,x,y,w,h){
- el.style.cssText='left:'+(x-L)*S+'px;top:'+y*S+'px;width:'+w*S+'px;height:'+h*S+'px'
+ const a=max(44,w*S),b=max(44,h*S)
+ const left=max(0,min(W*S-a,(x+w/2-L)*S-a/2)),top=max(0,(y+h/2)*S-b/2)
+ el.style.cssText='left:'+left+'px;top:'+top+'px;width:'+a+'px;height:'+b+'px'
 }
 new ResizeObserver(resize).observe(canvas)
 resize()
@@ -176,7 +199,17 @@ function oval(x,y,r,h,b,s,w=3){
 }
 function box(x,y,a,h,r,b,s,w=3){
  const p=new Path2D()
- p.roundRect(x,y,a,h,r)
+ if(typeof p.roundRect==='function')p.roundRect(x,y,a,h,r)
+ else if(!r)p.rect(x,y,a,h)
+ else{
+  r=min(r,a/2,h/2)
+  p.moveTo(x+r,y)
+  p.arcTo(x+a,y,x+a,y+h,r)
+  p.arcTo(x+a,y+h,x,y+h,r)
+  p.arcTo(x,y+h,x,y,r)
+  p.arcTo(x,y,x+a,y,r)
+  p.closePath()
+ }
  paint(p,b,s,w)
 }
 const paths=new Map()
@@ -248,10 +281,12 @@ function body(i){
  c=prev
  return bodies[i]=pic
 }
-function stone(x,y,z,i,mood,t,squash=0,tilt=0,trail=false){
+function stone(x,y,z,i,mood,t,squash=0,tilt=0,trail=false,loss=0){
  group(x,y,z*(1+squash*.36),tilt,z*(1-squash*.48))
  const f=sin(t/85)
  if(trail){
+  group(-29,4,loss?.52:1,-.27*loss,1)
+  c.translate(29,-4)
   if(i===4){
    group(-30,f*3,1,0,1+f*.08)
    draw('M15 -23Q-8 -36 -76 -32L-57 -20L-146 -8Q-119 8 -86 10L-97 24Q-33 37 11 19Z',red,'#ff932b',6)
@@ -268,8 +303,9 @@ function stone(x,y,z,i,mood,t,squash=0,tilt=0,trail=false){
     else oval(u,v,(1-p)*10,(1-p)*4,tint[i])
    }
   }
+  pop()
  }
- group(-29,18,1,.18*f)
+ group(-29,18,1,loss?-.84-loss*.14:.18*f)
  draw('M0 -8Q-33 -27 -50 -14L-38 -6L-49 5Q-26 -6 2 12Z',red,ink,3.5)
  pop()
  if(i===5)oval(0,-47,37,9,null,gold,6)
@@ -316,11 +352,13 @@ function mix(a,b,k){
  return 'rgb('+[16,8,0].map(i=>((u>>i)&255)*(1-k)+((v>>i)&255)*k)+')'
 }
 const mod=(x,n)=>(x%n+n)%n
-function sea(d,t){
+function sea(d,t,travelled=d){
  const y=H*.5, night=clamp((d-950)/100)
  let j=C.seas.filter(v=>d>=v+50).length
  const k=clamp((d-(C.seas[j]||1e8)+50)/100)
  const [top,sky,surf,deep,hill]=palettes[j].map((v,i)=>k?mix(v,palettes[j+1][i],k):v)
+ const meters=d
+ d=travelled
  box(L,0,W,y+1,0,grad(0,y,top,sky))
  group(0,0)
  c.globalAlpha=night
@@ -369,9 +407,9 @@ function sea(d,t){
  }
  for(let i=0;i<20;i++)oval(317+sin(i*42+t*.001)*i*2,y+5+i*5,6+i%5*3,1.6,'#fff9bcaa')
  for(let i=0;i<W/22;i++)shine(L+mod(137*i-8*d,W),y+mod(i*71,y),max(0,4+4*sin(i+t/390)))
- if(d>500&&d<1050){
+ if(meters>500&&meters<1050){
   group(0,0)
-  c.globalAlpha=min(clamp((d-500)/100),clamp((1050-d)/100))
+  c.globalAlpha=min(clamp((meters-500)/100),clamp((1050-meters)/100))
   for(let i=0;i<4;i++){
    group(L+mod(i*136-4*d,W+140)-70,y+80+i*67+10*sin(t/500+i),.6+i*.14,.18)
    draw('M-32 0C-37 -57 37 -57 32 0Q20 16 11 0Q0 14 -11 0Q-22 15 -32 0','#ffa0cfbb',cream)
@@ -448,7 +486,7 @@ function visitor(g,t,y){
  if(!type)return
  const x=301+14*left
  group(x-6,y-64+sin(t/150)*5,left?.59:.81)
- oval(0,31,80,14,'#00628a77',white)
+ oval(0,31,80,14,'#00628a77')
  if(type===1){
   draw('M44 -6Q76 -8 53 -53Q80 -55 81 -36Q98 -56 109 -42Q84 -29 86 -7Q85 44 -53 31C-98 -23 19 -79 44 -6','#428eff',ink,4)
   draw('M-62 13Q-17 34 40 14Q21 44 -53 29Z',cream)
@@ -487,7 +525,6 @@ function splash(x,y,t,k,i,jet){
  const p=t/480, h=sin(p*PI), b=tint[i]
  group(x,y)
  c.globalAlpha=1-p
- oval(-p*38,2,45+p*80,9+p*18,null,white,4)
  if(jet)box(-20,-h*151,40,h*151,19,'#afffffab')
  if(k===0){
   group(0,0,1+p*.6,0,.4+h)
@@ -530,66 +567,153 @@ function recordFlag(g,d,t,y){
   }
  }
 }
+function aim(g,t,x,y,height){
+ const old=g.contact
+ const f=old&&t<=old.at+old.w[2]?old:g.f
+ const {r,inner,outer,k}=target(f,t)
+ const h=clamp(height/150),s=44+14*h
+ oval(x,y,s,s*.25,'rgba(5,31,53,'+(.69-.48*h)+')')
+ group(x,y,1,0,C.perspective)
+ const width=outer-inner
+ oval(0,0,C.radius,C.radius,null,ink,width+6)
+ oval(0,0,C.radius,C.radius,null,k===0?gold:'#ffaf3a',width)
+ if(r<132){
+  c.globalAlpha=clamp((132-r)/14)
+  const w=k===0?9:k===1?6:3
+  if(k>1)c.setLineDash([12,7])
+  oval(0,0,r,r,k===0?'#ffe844da':k===1?'#58fff941':null,ink,w+5)
+  oval(0,0,r,r,null,k===0?white:k===1?aqua:white,w)
+ }
+ pop()
+ if(k===0)for(const side of [-1,1]){
+  group(x+side*(outer+14),y,side,0,1)
+  draw('M-6 0L8 -10V10Z',gold,ink,3)
+  shine(12,-17,9)
+  pop()
+ }
+ if(g.trace&&t-g.trace.t<C.mark){
+  const tr=g.trace
+  group(x,y)
+  c.globalAlpha=clamp((C.mark-t+tr.t)/100)
+  for(let side of [-1,1]){
+   group(side*tr.r,0)
+   draw('M0 -11L7 0L0 11L-7 0Z',red,ink,3)
+   oval(0,0,2.5,3,white)
+   pop()
+  }
+  pop()
+ }
+}
+function energy(g,t,x,y){
+ const age=t-g.hit?.t, miss=g.streak>0
+ const v=g.hit?g.v+(g.hit.before-g.v)*(1-clamp(age/140))**2:g.v
+ const danger=g.v<C.safe
+ const pulse=!motion&&age<230?sin(PI*age/230):0
+ group(x,y,1+pulse*(miss?-.08:.13),danger&&!motion?.07*sin(t*.032):0)
+ const b=danger?red:miss?'#ffac35':aqua
+ box(-51,-10,102,20,9,ink,cream,2)
+ group(-38,0,1,danger?-.32:0)
+ draw('M-3 -14H7L1 -3H9L-6 15L-3 3H-10Z',danger?red:gold,ink,2)
+ pop()
+ const fill=5*clamp((v-C.sink)/(C.cap-C.sink))
+ for(let j=0;j<5;j++){
+  group(j*15-19,0)
+  c.transform(1,0,-.24,1,0,0)
+  box(-6,-6,12,12,2,'#375770')
+  const q=clamp(fill-j)
+  if(q)box(-6,-6,12*q,12,2,b)
+  if(!miss&&age<210&&floor(age/42)===j)box(-6,-6,12,12,2,white)
+  pop()
+ }
+ if(danger)label('!',33,0,16,cream)
+ pop()
+}
+function lift(g,t,rise){
+ const f=g.f,elapsed=t-f.start,p=clamp(elapsed/f.T)
+ const low=min(26,rise*.36)*4*p*(1-p)
+ if(g.wait)return low
+ const age=t-g.hit?.t
+ if(g.streak){
+  const n=min(3,g.streak)
+  const q=clamp(age/(f.at-g.hit.t))
+  const dip=.24+n*.065
+  if(q<dip){
+   const a=q/dip
+   return low*(1-a)**4-(26+6*n)*sin(a*PI)
+  }
+  const u=(q-dip)/(1-dip)
+  return rise*[0,.42,.23,.09][n]*4*u*(1-u)
+ }
+ const hold=g.hit?.k===0&&g.hit.t===f.start?min(elapsed,C.freeze)*clamp((120-elapsed)/75):0
+ const u=clamp(p-hold/f.T)
+ const q=g.hit?.t>f.start?clamp(age/100):1
+ return low*(1-q)+4*u*(1-u)*rise*q
+}
 function play(g,t){
  const f=g.f,d=distance(g,t),p=clamp((t-f.start)/f.T)
  const hit=g.hit,k=hit?.k,age=t-hit?.t,age0=max(0,t-f.start)
  const i=g.level,m=(t-g.morph)/C.morph, y=H*.68
  const stop=k===0?clamp(1-age/C.freeze):0
- const x=127+max(0,1-age0/180)*(f.n===1?68:0)
- const hk=hit?.jet?1.32:1
- const rise=min(H*.32,C.height*(f.T/1000)**2*H*.215*hk)
- const hold=k===0&&hit.t===f.start&&age0<120?min(age0,C.freeze)*clamp((120-age0)/75):0
- const u=clamp(p-hold/f.T)
- const height=4*u*(1-u)*rise
+ const x=131, loss=min(3,g.streak),scroll=travel(g,t)
+ const rise=min(H*.30,C.height*(f.T/1000)**2*H*.215*(hit?.jet?1.32:1))
+ const height=lift(g,t,rise)
  const bottom=g.end?y+105*clamp((t-g.end)/450):y-height
- const a=(p-.5)*.44, z=.88
+ const a=sin(2*PI*p)*(loss?.16*loss:-.18)
+ const z=.88,cy=bottom-[37,37,38,42,36,38,40][i]*z*(1-stop*.48)
  group(0,!motion&&stop?sin(t*.67)*2:0)
- sea(d,t)
- if(!motion&&g.v>9)for(let j=0;j<9;j++){
-  const sx=L+mod(j*79-d*30,W+140)-70
+ sea(d,t,scroll)
+ if(!motion&&!loss&&g.v>9)for(let j=0;j<9;j++){
+  const sx=L+mod(j*79-scroll*30,W+140)-70
   oval(sx,y-42-j*21,g.v*1.4,1.3,'#ffffff91')
  }
  recordFlag(g,d,t,y)
  if(!g.end)visitor(g,t,y)
  if(hit)splash(x,y,age,k,i,hit.jet)
- if(!g.end){
-  const r=46, circle=r+(1-p)*(f.type===3?112:70)
-  oval(x,y,r,11,'#09365799')
-  if(!g.count||age0>55){
-   oval(x,y,circle,circle*11/r,null,ink,8)
-   oval(x,y,circle,circle*11/r,null,f.at-t<=f.w[1]?gold:white,4)
-  }
-  if(g.count&&age0<180)oval(x,y,r+age0*.15,11+age0*.04,null,gold,4)
- }
- const mood=g.end?5:g.v<7?4:k===3?3:k===0||g.combo>2?2:p>.8?1:0
+ if(!g.end)aim(g,t,x,y,height)
+ const mood=g.end?5:!loss&&age<330?2:loss>1||g.v<C.safe?4:loss?3:k===0||g.combo>2?2:p>.8?1:0
  if(m<1&&!g.end){
   group(x,bottom-35)
   c.beginPath()
-  c.rect(-110,-120,220,height+113)
+  c.rect(-110,-120,220,max(0,height+90))
   c.clip()
   c.globalAlpha=(1-m)*(motion?.18:.8)*clamp((f.at-t)/130)
   oval(0,0,52+40*m,41+15*m,white,tint[i],7)
   for(let j=0;j<5;j++)shine((62+42*m)*cos(.32+j*.63),-(55+39*m)*sin(.32+j*.63),10,gold)
   pop()
  }
+ group(0,0)
  if(g.end)c.globalAlpha=1-clamp((t-g.end)/510)
- stone(x,bottom-32+16*stop,z,i,mood,t,stop,a,true)
- c.globalAlpha=1
+ else if(loss){
+  c.beginPath();c.rect(L,0,W,y+2);c.clip()
+ }
+ stone(x,cy,z,i,mood,t,stop,a,true,loss)
+ pop()
+ if(!g.end){
+  if(height<0){
+   group(x,y)
+   draw('M-45 0Q-28 -5 -13 0T14 0T45 0',null,white,4)
+   pop()
+  }
+  energy(g,t,x,min(y-75,cy-(i===4||i===5?72:57)))
+  if(!g.flag&&g.count===1&&age0<=g.contact.w[2])bold('지금 톡!',289,y-47,32,gold,7)
+ }
  if(g.end){
   for(let j=0;j<6;j++)oval(x+29*cos(j*5),y+70-mod(j*23+(t-g.end)*.15,130),3+j,3+j,null,white,2)
  }
  pop()
  bold(floor(d)+'m',195,52,46,white,8)
  bold(g.count+'번   ·   '+g.combo+'연속',195,102,19,gold,5)
- if(age<min(500,f.T*.82)||t-hit?.feedback<300){
+ if(hit&&(age<min(500,f.T*.82)||t-hit.feedback<300)){
   const tag=k&&hit.e?(hit.e<0?'빨라!':'늦어!'):''
-  bold(['딱!','좋아','아슬','첨벙'][k],125,H*.25-8*clamp(age/170),k?33:42,k?white:gold,7)
+  bold(['딱!','좋아','아슬','첨벙'][k],268,H*.25-8*clamp(age/170),k?33:42,k?white:gold,7)
   const bonus=hit.bonus===hit.extra?'+'+hit.extra:'가속!'
-  if(tag||hit.bonus)bold(tag||bonus,204,H*.24,19,cream,5)
+  if(tag||hit.bonus)bold(tag||bonus,268,H*.25+31,19,cream,5)
  }
  if(g.end)bold(m<1?C.names[i]+' 변신!':'꼬르륵…',195,y+100,28)
+ else if(!g.flag&&g.count===3&&loss===3)bold('톡 안 치면 가라앉아요!',195,H*.845,26,gold)
+ else if(loss&&age<680)bold(['','힘이 빠져!','나 좀 튕겨 줘!','이러다 잠겨!'][loss],195,H*.85,25,cream)
  else if(m<1)bold(C.names[i]+' 변신!',195,H*.845,30,gold)
- else if(f.n<=3)bold('물에 닿을 때 톡!',195,H*.85,24)
+ else if(f.n<=3)bold('고리가 주황 띠에 닿을 때 톡!',195,H*.85,22)
  else{
   const talk=g.combo&&g.combo%9===0?['나 새야?','발 안 닿아!','육지는 어디야?'][g.combo/9%3]:g.v<6?'한 번만 더!':''
   if(talk)bold(talk,195,H*.84,23,gold)
@@ -658,7 +782,6 @@ function result(g,t){
  pill(130,522,212,'한 번 더!')
  pill(306,522,120,'기록 카드',cream)
  pop()
- place(post,244,off+489,126,72)
  post.hidden=false
 }
 function card(){
@@ -708,7 +831,7 @@ let audio
 async function unlock(){
  try{
   if(store.mute)return
-  audio??=new AudioContext()
+  audio??=new (globalThis.AudioContext||globalThis.webkitAudioContext)()
   if(audio.state!=='running')await audio.resume()
   return audio.state==='running'
  }catch{}
@@ -738,7 +861,10 @@ function sounds(g,t){
   g.heard=g.hit
   const k=g.hit.k,n=max(0,g.combo-1)
   const hz=[330,370,415,494,554][n%5]*2**min(2,floor(n/5))
-  if(k===3)tone(172,46,280,.26,0,'triangle')
+  if(k===3){
+   tone(168-14*g.streak,44,320,.32,0,'triangle')
+   tone(107,36,250,.18,58)
+  }
   else{
    tone(hz*.8,hz*1.32,k===2?112:187,.21)
    if(!k)tone(hz*2,hz*2.1,160,.08,9)
@@ -748,7 +874,8 @@ function sounds(g,t){
 sound.onclick=()=>{
  store.mute=!store.mute
  sound.setAttribute('aria-label',store.mute?'소리 켜기':'소리 끄기')
- save();unlock();tone(500,880,120,.11)
+ save()
+ if(!store.mute)unlock().then(ok=>{if(ok)tone(500,880,120,.11)})
 }
 let game,held,owner,retry,paused,resumeAt,offset=0,shown
 function time(e){
@@ -781,7 +908,7 @@ function down(e,id){
 }
 function up(e,id){
  if(id!==owner){
-  if(game&&!game.end&&audio?.state==='suspended')unlock()
+  if(game&&!game.end&&audio?.state!=='running')unlock()
   return
  }
  const t=time(e), duration=max(0,t-held)
@@ -797,12 +924,23 @@ function up(e,id){
 }
 canvas.onpointerdown=e=>{
  if(e.button!==0)return
- canvas.setPointerCapture(e.pointerId)
+ try{canvas.setPointerCapture(e.pointerId)}catch{}
  down(e,e.pointerId)
 }
 canvas.onpointerup=e=>up(e,e.pointerId)
 canvas.onpointercancel=e=>{if(owner===e.pointerId)cancelCharge()}
-document.addEventListener('focusout',cancelCharge)
+function pauseGame(e){
+ cancelCharge()
+ if(e?.relatedTarget||!game||game.end)return
+ resumeAt=null
+ paused??=performance.now()-offset
+ game.f.sounded=false
+}
+document.addEventListener('focusout',pauseGame)
+document.addEventListener('blur',pauseGame,true)
+document.body.onpagehide=pauseGame
+document.body.onblur=pauseGame
+document.addEventListener('freeze',pauseGame)
 document.onkeydown=e=>{
  if(e.code==='Space'&&panel.hidden){
   e.preventDefault()
@@ -811,14 +949,7 @@ document.onkeydown=e=>{
 }
 document.onkeyup=e=>{if(e.code==='Space')up(e,'space')}
 document.onvisibilitychange=()=>{
- if(document.hidden){
-  cancelCharge()
-  resumeAt=null
-  if(game&&!game.end){
-   paused??=performance.now()-offset
-   game.f.sounded=false
-  }
- }
+ if(document.hidden)pauseGame()
 }
 function frame(){
  let t=performance.now()-offset
@@ -827,7 +958,7 @@ function frame(){
   paused=resumeAt=null
   t=performance.now()-offset
  }
- if(!document.hidden&&panel.hidden){
+ if(S>0&&!document.hidden&&panel.hidden){
   if(!game)intro(t)
   else if(shown!=null)result(game,t)
   else{

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {html,CFG,level,evolve,power,today,course,launch,flight,distance,advance} from './game.mjs'
+import {html,CFG,level,evolve,power,today,course,launch,flight,target,distance,advance} from './game.mjs'
 
 const day='2026-12-29'
 const fresh=()=>launch(1,day)
@@ -206,4 +206,66 @@ test('상한에 막힌 문어 보너스는 표시하지 않고 여유가 있을 
   close(partial.hit.bonus,.5)
   assert.equal(g.hit.bonus,0)
   assert.equal(low.hit.bonus,1)
+})
+test('최대 힘으로 방치해도 4~5번 안에 60m 미만에서 멈추며 변신하지 않는다',()=>{
+  const g=fresh()
+  advance(g,10000)
+  assert.ok(g.end&&g.count>=4&&g.count<=5)
+  assert.ok(g.d<60)
+  assert.equal(level(g.d),0)
+})
+test('연속 첨벙은 점점 더 감속하고 아슬, 좋아, 딱 모두 초기화한다',()=>{
+  for(const offset of [0,60,120]){
+    const g=fresh()
+    for(const [n,mult] of [.85,.72,.49].entries()){
+      const before=g.v
+      hit(g,-400)
+      close(g.v,before*mult-CFG.drag-CFG.slope*(n+1))
+      assert.equal(g.streak,n+1)
+    }
+    hit(g,offset)
+    assert.equal(g.streak,0)
+    const v=g.v
+    hit(g,-350)
+    close(g.v,v*.85-CFG.drag-CFG.slope*5)
+  }
+})
+test('고리 반지름으로 읽은 판정과 실제 누른 판정은 착수 전후와 경계에서 일치한다',()=>{
+  for(const [n,type] of [[1,0],[3,0],[4,0],[15,1],[29,2],[47,3],[100,0],[115,1],[120,2]]){
+    const f=flight(n,0,type)
+    const {inner,outer}=target(f,f.at)
+    close(outer-inner,2*CFG.ringSpeed*f.w[0])
+    const offsets=[0,40,90,150,...f.w.flatMap(ms=>[ms-.01,ms,ms+.01])]
+    for(const ms of offsets)for(const sign of [-1,1]){
+      const g=fresh()
+      g.f=flight(n,0,type)
+      const {r,k}=target(g.f,f.at+ms*sign)
+      const delta=Math.abs(r-(inner+outer)/2)/CFG.ringSpeed
+      const byRadius=r>=inner-1e-7&&r<=outer+1e-7?0:delta<=f.w[1]+1e-7?1:delta<=f.w[2]+1e-7?2:3
+      hit(g,ms*sign)
+      assert.equal(g.hit.k,byRadius)
+      assert.equal(k,byRadius)
+    }
+    for(let ms=-150;ms<150;ms++){
+      close(target(f,f.at+ms).r-target(f,f.at+ms+1).r,CFG.ringSpeed)
+    }
+  }
+})
+test('입력 자국은 처음 누른 순간의 고리 반지름에 남는다',()=>{
+  for(const dt of [-95,55]){
+    const g=fresh(),f=g.f
+    hit(g,dt)
+    advance(g,f.at+80,true)
+    close(g.trace.r,target(f,f.at+dt).r)
+    assert.equal(g.trace.t,f.at+dt)
+  }
+})
+test('초당 8번 연타해도 방치보다 멀리 가거나 오래 버티지 못한다',()=>{
+  const idle=fresh()
+  advance(idle,20000)
+  for(let start=0;start<125;start++){
+    const g=fresh()
+    for(let t=start;t<20000&&!g.end;t+=125)advance(g,t,true)
+    assert.ok(g.end&&g.end<=idle.end&&g.d<=idle.d&&g.count<=idle.count)
+  }
 })

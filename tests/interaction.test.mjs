@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createContext,runInContext} from 'node:vm'
-import {html} from './game.mjs'
+import {html,launch,advance} from './game.mjs'
 
 function screen(){
   let now=0
   const nodes=new Map()
   const document={
-    hidden:true,
+    hidden:true,body:{},
     querySelector(key){
       if(!nodes.has(key))nodes.set(key,{
         hidden:true,style:{},clientWidth:390,clientHeight:844,
@@ -41,7 +41,7 @@ test('침몰 뒤 마지막 첨벙만 한 번 내고 다음 착수음은 예약�
     tone=hz=>notes.push(hz)
     for(let ms=0;ms<720;ms+=10)sounds(game,game.end+ms)
   `)
-  assert.deepEqual([...run('notes')],[172])
+  assert.deepEqual([...run('notes')],[112,107])
 })
 test('충전은 한 손가락만 맡고 비행 중 다른 손가락이 박자를 누를 수 있다',()=>{
   const {pointer,run}=screen()
@@ -113,4 +113,75 @@ test('공유 요청이 거절되면 문구를 선택한다',async()=>{
     $('#share').onclick()
   `)
   assert.equal(run('selected'),'오늘의 바다 512m')
+})
+test('포인터 캡처가 거부돼도 누르고 떼면 날아간다',()=>{
+  const {pointer,run}=screen()
+  run("canvas.setPointerCapture=()=>{throw Error('no pointer')}")
+  pointer('down',100)
+  pointer('up',700)
+  assert.equal(run('game.v'),20)
+})
+test('중단된 오디오가 탭 끝에 다시 실행되고 음소거를 풀면 한 번만 울린다',async()=>{
+  const {pointer,run}=screen()
+  run(`
+    game=launch(1,today())
+    audio={state:'interrupted',resume:async()=>{await Promise.resolve();audio.state='running'}}
+  `)
+  pointer('down',100)
+  pointer('up',150)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(run('audio.state'),'running')
+  run(`
+    store.mute=true
+    audio.state='suspended'
+    let checks=0
+    tone=()=>{if(audio.state==='running')checks++}
+    sound.onclick()
+  `)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(run('checks'),1)
+})
+test('게임 안에서 버튼으로 옮길 때는 계속하고 바깥으로 포커스를 옮기면 멈춘다',()=>{
+  const {pointer,document,run,clock}=screen()
+  pointer('down',10)
+  pointer('up',100)
+  clock(250)
+  document.onfocusout({relatedTarget:document.querySelector('#sound')})
+  assert.equal(run('paused'),undefined)
+  document.onfocusout({relatedTarget:null})
+  assert.equal(run('paused'),250)
+  clock(500)
+  document.onvisibilitychange()
+  assert.equal(run('paused'),250)
+})
+test('캔버스 크기가 0인 동안에는 그리지 않고 다시 크기가 생기면 복구한다',()=>{
+  const {run}=screen()
+  run('canvas.clientWidth=0;resize()')
+  assert.ok(run('!S&&[W,H,L].every(Number.isFinite)'))
+  run('canvas.clientWidth=390;resize()')
+  assert.equal(run('S'),1)
+})
+test('늦은 창이 끝날 때까지 그리는 고리는 다음 도약이 아닌 방금 착수한 시각을 따른다',()=>{
+  const {run}=screen()
+  run(`
+    const rings=[]
+    oval=(x,y,r,h,b,s,w)=>{if(s)rings.push([r,w])}
+    group=pop=draw=shine=()=>{}
+    c={setLineDash(){}}
+    game=launch(1,today())
+    for(const t of [844,904,954,994,1034,1084]){
+      advance(game,t)
+      aim(game,t,0,0,0)
+    }
+  `)
+  const rings=run('rings')
+  for(const [i,ms] of [-150,-90,-40,0,40,90].entries()){
+    const [band,moving]=[rings[4*i+1],rings[4*i+3]]
+    const g=launch(1,'2026-12-29')
+    const at=g.f.at
+    advance(g,at+ms,true)
+    if(ms<0)advance(g,at)
+    assert.equal(Math.abs(moving[0]-band[0])<=band[1]/2,g.hit.k===0)
+    assert.equal(moving[1]===9,g.hit.k===0)
+  }
 })

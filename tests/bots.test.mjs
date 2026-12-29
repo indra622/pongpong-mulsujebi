@@ -48,7 +48,8 @@ test('봇마다 2,000판을 던진다',()=>{
   console.table(rows)
   for(const row of rows.slice(0,4))assert.ok(row.time>=row.min&&row.time<=row.max,row.bot)
   assert.ok(rows[3].longest<240)
-  assert.ok(rows[5].time<rows[0].time)
+  assert.ok(rows[4].count<=5&&rows[4].meters<60)
+  for(const key of ['time','meters','count'])assert.ok(rows[5][key]<=rows[4][key])
 })
 
 test('짧게 던져도 초보 대부분이 두 번 진화한다',()=>{
