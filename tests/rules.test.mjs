@@ -1,0 +1,209 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {html,CFG,level,evolve,power,today,course,launch,flight,distance,advance} from './game.mjs'
+
+const day='2026-12-29'
+const fresh=()=>launch(1,day)
+function hit(g,offset=0){
+  const at=g.f.at
+  advance(g,at+offset,true)
+  if(offset<0)advance(g,at)
+}
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`)
+
+test('파일 크기와 실행 제약',()=>{
+  assert.ok(html.length<40000)
+  assert.doesNotMatch(html,/https?:|prompt:|\b(?:fetch|Worker|alert|confirm|speechSynthesis)\b|window\./)
+})
+test('힘은 1.2초마다 왕복하고 톡 눌러도 날아간다',()=>{
+  assert.deepEqual([0,300,552,600,648,900,1200,1800].map(power),[0,.5,1,1,1,.5,0,1])
+  assert.equal(launch(0,day).v,14)
+  assert.equal(fresh().v,20)
+})
+test('매일 한국 자정에 배치가 바뀌며 예고와 회오리가 겹치지 않는다',()=>{
+  assert.equal(today(Date.parse('2026-12-29T14:59:59Z')),day)
+  const next=today(Date.parse('2026-12-29T15:00:00Z'))
+  assert.equal(next,'2026-12-30')
+  assert.deepEqual(course(day),course(day))
+  assert.notDeepEqual(course(day),course(next))
+  for(let i=0;i<365;i++){
+    let prev
+    for(const [n,type] of Object.entries(course(today(Date.UTC(2026,0,i+1))))){
+      assert.ok(n-CFG.warn>10)
+      if(prev)assert.ok(n-prev>=14&&n-prev<=22)
+      assert.ok(type===1||type===2&&n>=25||type===3&&n>=40)
+      prev=n
+    }
+  }
+})
+test('처음 세 번은 두 배, 모든 판정 경계에서 양끝을 포함한다',()=>{
+  for(const n of [1,2,3,4,50,100,300]){
+    const f=flight(n,0)
+    close(f.T,Math.max(400,1000-6*n))
+    for(const [k,w] of f.w.entries()){
+      close(w,[40,90,150][k]*Math.max(.65,1-.0035*n)*(n<=3?2:1))
+      for(const sign of [-1,1]){
+        const g=fresh()
+        g.f=flight(n,0)
+        hit(g,w*sign)
+        assert.equal(g.hit.k,k)
+        close(g.v,20*[1,.985,.96][k]+(k?0:.3)-.02-CFG.slope*n)
+      }
+    }
+  }
+})
+test('400ms 하한 이후에도 가장 긴 늦은 창이 다음 후반부에 닿지 않는다',()=>{
+  // 100번째부터 기본 체공과 창 배율이 모두 하한에 고정된다.
+  for(let n=1;n<=100;n++){
+    const types=n<13?[0]:[0,1,2,3]
+    for(const type of types){
+      const f=flight(n,0,type)
+      assert.ok(f.w[2]<=.45*f.T)
+      const shortest=flight(n+1,f.at,2)
+      assert.ok(f.w[2]<shortest.T/2)
+    }
+  }
+  close(flight(100,0,1).w[2],146.25)
+  close(flight(101,0,2).T/2,160)
+})
+test('전반부 입력은 무시하고 후반부 첫 입력이 너무 이르면 다시 눌러도 첨벙이다',()=>{
+  const g=fresh()
+  advance(g,300,true)
+  assert.equal(g.f.error,undefined)
+  advance(g,497,true)
+  hit(g,-5)
+  assert.equal(g.hit.k,3)
+  assert.equal(g.early,1)
+  assert.equal(g.combo,0)
+  assert.equal(g.f.start,994)
+  close(g.v,17-.02-CFG.slope)
+})
+test('늦은 창 동안 다음 도약 중이며 확정 순간까지 거리가 연속이다',()=>{
+  const g=fresh()
+  advance(g,994)
+  assert.equal(g.wait.n,1)
+  assert.equal(g.f.start,994)
+  assert.equal(g.f.at,1982)
+  const before=distance(g,1094)
+  close(before,21.88)
+  advance(g,1094,true)
+  close(distance(g,1094),before)
+  close(distance(g,1294),before+.2*g.v)
+  assert.equal(g.hit.k,1)
+  assert.equal(g.late,1)
+  advance(g,1100,true)
+  assert.equal(g.f.error,undefined)
+  assert.equal(g.f.at,1982)
+})
+test('늦은 창이 닫히면 첨벙이고 프레임 간격은 최종 결과를 바꾸지 않는다',()=>{
+  const g=fresh(), slow=fresh()
+  const tap=g.f.at+g.f.w[2]+.01
+  advance(g,tap,true)
+  advance(slow,tap,true)
+  assert.equal(g.hit.k,3)
+  for(let t=1300;!g.end;t+=13)advance(g,t)
+  advance(slow,50000)
+  assert.deepEqual(g,slow)
+  assert.ok(g.v<4)
+  close(distance(g,50000),g.d)
+})
+test('고래는 창이 넓고 딱일 때만 분수와 추가 속도를 준다',()=>{
+  const g=fresh()
+  while(g.f.type!==1)hit(g)
+  const f=g.f
+  close(f.w[2],1.5*flight(f.n,0).w[2])
+  hit(g)
+  assert.ok(g.hit.jet)
+  close(g.v,24-.02-CFG.slope*f.n)
+  hit(g)
+  assert.ok(g.v<22)
+})
+test('회오리는 세 번 모두 좋아 이상이어야 보너스가 붙고 문어는 한 번만 길어진다',()=>{
+  for(const missed of [false,true]){
+    const g=fresh()
+    while(g.f.type!==2)hit(g)
+    for(let i=3;i>0;i--){
+      assert.equal(g.f.spin,i)
+      close(g.f.T,flight(g.f.n,0).T*.8)
+      hit(g,missed&&i===2?100:45)
+    }
+    assert.equal(g.hit.extra,missed?0:1)
+    assert.equal(g.f.type,0)
+    while(g.f.type!==3)hit(g)
+    close(g.f.T,flight(g.f.n,0).T*1.5)
+    hit(g)
+    assert.equal(g.hit.extra,1)
+    assert.equal(g.f.type,0)
+  }
+})
+test('속도가 7 미만이면 이벤트를 시작하지 않는다',()=>{
+  const g=fresh()
+  while(!g.events[g.f.n+1])hit(g)
+  g.v=6
+  hit(g,-10)
+  assert.equal(g.f.type,0)
+})
+test('일곱 단계 경계와 새 판 초기화',()=>{
+  const g=fresh()
+  for(const [i,d] of CFG.levels.entries()){
+    if(i)assert.equal(level(d-.01),i-1)
+    assert.equal(level(d),i)
+    g.d=d
+    evolve(g,0)
+    assert.equal(g.level,i)
+  }
+  assert.equal(level(10000),6)
+  const other=fresh()
+  assert.equal(other.level,0)
+  assert.equal(other.d,0)
+  assert.equal(other.morph,undefined)
+})
+test('착수 직전 200ms에는 변신을 미루며 판정, 속도, 박자, 거리가 그대로다',()=>{
+  const g=fresh(), ref=fresh()
+  g.d=ref.d=90
+  evolve(g,794)
+  evolve(g,993)
+  assert.equal(g.level,0)
+  hit(g);hit(ref)
+  assert.ok(evolve(g,994))
+  assert.equal(g.level,1)
+  for(let i=0;i<50;i++){
+    hit(g,30);hit(ref,30)
+    evolve(g,g.f.start+30)
+  }
+  for(const k of ['f','v','d','hit','combo'])assert.deepEqual(g[k],ref[k])
+})
+test('세 번 딱 맞힌 뒤 손을 놓으면 남은 착수는 미입력으로 집계한다',()=>{
+  const g=fresh()
+  for(let i=0;i<3;i++)hit(g)
+  advance(g,50000)
+  assert.equal(g.missed,g.count-3)
+  assert.equal(g.early+g.late,0)
+})
+test('놓친 착수 직후 첫 입력만 늦음으로 알려 주고 다음 판정과 물리는 유지한다',()=>{
+  const g=fresh(), ref=fresh()
+  for(let i=0;i<3;i++){hit(g);hit(ref)}
+  const at=g.f.at
+  advance(g,at+210,true)
+  advance(g,at+230,true)
+  advance(ref,at+230)
+  assert.equal(g.late,1)
+  assert.equal(g.hit.e,210)
+  assert.equal(g.hit.k,3)
+  for(const k of ['f','v','d','combo','count'])assert.deepEqual(g[k],ref[k])
+  hit(g)
+  assert.equal(g.hit.k,0)
+  advance(g,g.f.start+220,true)
+  assert.equal(g.late,1)
+})
+test('상한에 막힌 문어 보너스는 표시하지 않고 여유가 있을 때만 표시한다',()=>{
+  const g=fresh()
+  while(g.f.type!==3)hit(g)
+  const low=structuredClone(g), partial=structuredClone(g)
+  low.v=12
+  partial.v=21.2
+  hit(g);hit(low);hit(partial)
+  close(partial.hit.bonus,.5)
+  assert.equal(g.hit.bonus,0)
+  assert.equal(low.hit.bonus,1)
+})
