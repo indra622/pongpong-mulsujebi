@@ -58,3 +58,25 @@ test('짧게 던져도 초보 대부분이 두 번 진화한다',()=>{
   console.log('짧은 투척 초보 도달률(%)',rates)
   assert.ok(rates[1]>80)
 })
+
+test('같은 300개 입력을 120일에 적용했을 때 일별 시간과 거리 중앙값은 ±12% 이내다',()=>{
+  for(const [sd,miss] of [[95,.08],[55,.02],[28,0],[0,0]]){
+    const days=Array.from({length:120},(_,day)=>{
+      const games=Array.from({length:sd?300:1},(_,i)=>{
+        seed=20261229+Math.imul(i,7919)
+        return play(day,sd,miss,false)
+      })
+      return [0,2].map(k=>{
+        const values=games.map(a=>a[k]).sort((a,b)=>a-b)
+        return sd?(values[149]+values[150])/2:values[0]
+      })
+    })
+    for(const j of [0,1]){
+      const v=days.map(a=>a[j]).sort((a,b)=>a-b)
+      const median=(v[59]+v[60])/2
+      const dev=Math.max(1-v[0]/median,v.at(-1)/median-1)
+      console.log(sd,j?'거리':'시간',v[0],median,v.at(-1),dev)
+      assert.ok(dev<=.12)
+    }
+  }
+})

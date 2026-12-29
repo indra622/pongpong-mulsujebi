@@ -17,7 +17,7 @@ test('파일 크기와 실행 제약',()=>{
 })
 test('힘은 1.2초마다 왕복하고 톡 눌러도 날아간다',()=>{
   assert.deepEqual([0,300,552,600,648,900,1200,1800].map(power),[0,.5,1,1,1,.5,0,1])
-  assert.equal(launch(0,day).v,14)
+  assert.equal(launch(0,day).v,16)
   assert.equal(fresh().v,20)
 })
 test('매일 한국 자정에 배치가 바뀌며 예고와 회오리가 겹치지 않는다',()=>{
@@ -47,7 +47,7 @@ test('처음 세 번은 두 배, 모든 판정 경계에서 양끝을 포함한�
         g.f=flight(n,0)
         hit(g,w*sign)
         assert.equal(g.hit.k,k)
-        close(g.v,20*[1,.985,.96][k]+(k?0:.3)-.02-CFG.slope*n)
+        close(g.v,20*[1,.994,.96][k]+(k?0:.3)-.02-CFG.slope*n)
       }
     }
   }
@@ -268,4 +268,82 @@ test('초당 8번 연타해도 방치보다 멀리 가거나 오래 버티지 �
     for(let t=start;t<20000&&!g.end;t+=125)advance(g,t,true)
     assert.ok(g.end&&g.end<=idle.end&&g.d<=idle.d&&g.count<=idle.count)
   }
+})
+
+test('60ms 늦게 눌러도 65초 이상 버티며 한 번 놓친 뒤 10번 맞히면 힘을 되찾는다',()=>{
+  const late=fresh(), g=fresh()
+  while(!late.end&&late.count<600)hit(late,60)
+  assert.ok(late.end>65000)
+  for(let n=1;n<20;n++)hit(g)
+  const before=g.v
+  advance(g,g.f.at+300)
+  assert.ok(g.v<before-3)
+  for(let i=0;i<10;i++)hit(g)
+  assert.equal(g.combo,10)
+  assert.equal(g.hit.prize,CFG.prize)
+  assert.ok(g.v>before-.1)
+})
+test('연습은 실패한 단계를 반복하고 힘이 줄지 않으며 세 가지 보상을 직접 받는다',()=>{
+  const g=Object.assign(launch(0,day),{lesson:2,done:0})
+  const miss=()=>{
+    const v=g.v,n=g.lesson
+    advance(g,g.f.at+g.f.w[2]+1)
+    assert.equal(g.v,v)
+    assert.equal(g.lesson,n)
+    assert.equal(g.end,undefined)
+  }
+  for(let i=0;i<80;i++)miss()
+  for(let i=0;i<3;i++)hit(g,65)
+  assert.equal(g.lesson,3)
+  assert.equal(g.f.type,1)
+  miss()
+  hit(g,-70)
+  assert.equal(g.lesson,3)
+  hit(g,20)
+  assert.equal(g.hit.bonus,2)
+  assert.equal(g.lesson,4)
+  assert.ok(g.contact.w[2]<g.f.T/2)
+  assert.ok(target(g.contact,g.contact.at+g.contact.w[2]).r>0)
+  hit(g)
+  miss()
+  for(let j=3;j>0;j--){
+    assert.equal(g.f.spin,j)
+    hit(g,90)
+  }
+  assert.equal(g.hit.bonus,1)
+  assert.equal(g.lesson,5)
+  miss()
+  assert.ok(g.f.T>1400)
+  hit(g,-30)
+  assert.equal(g.lesson,6)
+  assert.equal(g.hit.bonus,1)
+  assert.equal(g.v,20)
+})
+test('날짜마다 앞 세 배치가 달라지고 후반의 느린 세 번은 미리 알 수 있다',()=>{
+  const patterns=new Set()
+  let prev,repeat=0
+  for(let i=0;i<730;i++){
+    const e=course(today(Date.UTC(2026,0,1+i)))
+    const first=Object.keys(e)[0]
+    if(prev===first)repeat++
+    prev=first
+    patterns.add(Object.values(e).slice(0,3).join())
+  }
+  assert.ok(repeat<260)
+  assert.ok(patterns.size>4)
+  const g=fresh()
+  while(g.f.type!==4&&g.count<150)hit(g)
+  assert.ok(g.count>100)
+  assert.ok(g.events[g.f.n-7])
+  for(let i=3;i>0;i--){
+    const f=g.f
+    assert.equal(f.type,4)
+    assert.equal(f.spin,i)
+    close(f.T,400*CFG.slow)
+    close(target(f,f.at).r,CFG.radius)
+    hit(g,24)
+    assert.equal(g.hit.k,0)
+    assert.equal(g.hit.extra,0)
+  }
+  assert.equal(g.f.type,0)
 })

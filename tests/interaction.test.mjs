@@ -27,6 +27,7 @@ function screen(){
   const canvas=document.querySelector('canvas')
   function pointer(action,timeStamp,pointerId=1){
     now=timeStamp
+    run('lastFrame=performance.now()')
     canvas['onpointer'+action]({timeStamp,pointerId,isPrimary:pointerId===1,button:0})
   }
   return {run,document,pointer,clock:t=>{now=t}}
@@ -73,8 +74,8 @@ test('재시작은 400ms 보호하고 180ms 미만은 준비만, 길게 누르�
       assert.equal(run('game'),null)
       pointer('down',900)
       pointer('up',910)
-      assert.equal(run('game.v'),14.1)
-    }else assert.equal(run('game.v'),duration===180?15.8:20)
+      assert.equal(run('game.v'),16+4/60)
+    }else assert.equal(run('game.v'),duration===180?17.2:20)
   }
 })
 test('스페이스 충전 중 포커스를 잃고 키를 밖에서 떼도 다음 클릭이 동작한다',()=>{
@@ -184,4 +185,46 @@ test('늦은 창이 끝날 때까지 그리는 고리는 다음 도약이 아닌
     assert.equal(Math.abs(moving[0]-band[0])<=band[1]/2,g.hit.k===0)
     assert.equal(moving[1]===9,g.hit.k===0)
   }
+})
+
+test('연습의 거리, 진화, 깃발은 기록에 남지 않는다',()=>{
+  const {run,pointer}=screen()
+  run('store.all=555;store.high=3;menu(true)')
+  pointer('down',0);pointer('up',450)
+  run('advance(game,65000);finish()')
+  assert.ok(run('game.lesson===2&&!game.flag&&!game.end&&store.all===555&&store.high===3&&store.daily===0'))
+  run('menu(false)')
+  assert.equal(run('game'),null)
+})
+test('버튼에 둔 스페이스는 투척하지 않고 잘못된 시각만 보정한다',()=>{
+  const {document,run,clock}=screen()
+  document.onkeydown({code:'Space',target:{tagName:'BUTTON'},preventDefault(){assert.fail()}})
+  assert.equal(run('held'),undefined)
+  clock(1000)
+  assert.equal(run('time({timeStamp:923})'),923)
+  for(const t of [1,1101,NaN,Infinity])assert.equal(run('time({timeStamp:'+t+'})'),1000)
+})
+test('침몰 뒤 결과가 뜨기 전에 숨겨도 점수와 최종 단계가 남는다',()=>{
+  const {run,document}=screen()
+  run('game=launch(1,today());for(let j=0;j<8;j++)advance(game,game.f.at,true);advance(game,50000);evolve(game,game.end)')
+  document.hidden=true
+  document.onvisibilitychange()
+  assert.ok(run('store.all===floor(game.d)&&store.high===game.level&&game.saved'))
+})
+test('프레임이 250ms 넘게 끊기면 밀린 착수를 채점하지 않고 한 도약 이상 준비한다',()=>{
+  const {run,clock}=screen()
+  run('game=launch(1,today());lastFrame=620;stalled(870)')
+  assert.equal(run('paused'),undefined)
+  clock(4400)
+  run('stalled(4400);down({timeStamp:4400},2)')
+  assert.equal(run('paused'),620)
+  assert.equal(run('game.count'),0)
+  assert.ok(run('resumeAt-4400>=game.f.T'))
+})
+test('마우스를 끌어 가장자리에 놓으면 다음 터치가 곧바로 충전을 시작한다',()=>{
+  const {run,pointer}=screen()
+  run("canvas.onpointerdown({button:0,pointerType:'mouse',pointerId:7,isPrimary:true,timeStamp:0});canvas.onpointermove({pointerId:7,buttons:1,offsetX:18,offsetY:340})")
+  assert.equal(run('held'),null)
+  pointer('down',100);pointer('up',700)
+  assert.equal(run('game.v'),20)
 })
