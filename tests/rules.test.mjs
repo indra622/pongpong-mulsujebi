@@ -7,7 +7,9 @@ const fresh=()=>launch(1,day)
 function hit(g,offset=0){
   const at=g.f.at
   advance(g,at+offset,true)
+  // 창 밖의 한 번은 늦은 입력까지 기다린 뒤 판정한다.
   if(offset<0)advance(g,at)
+  if(offset<0&&g.wait)advance(g,at+g.wait.w[2]+.01)
 }
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`)
 
@@ -66,11 +68,11 @@ test('400ms 하한 이후에도 가장 긴 늦은 창이 다음 후반부에 닿
   close(flight(100,0,1).w[2],146.25)
   close(flight(101,0,2).T/2,160)
 })
-test('전반부 입력은 무시하고 후반부 첫 입력이 너무 이르면 다시 눌러도 첨벙이다',()=>{
+test('전반부와 후반부에 한 번씩 너무 일찍 누르면 연타로 첨벙이다',()=>{
   const g=fresh()
-  advance(g,300,true)
+  assert.equal(advance(g,300,true),'아직!')
   assert.equal(g.f.error,undefined)
-  advance(g,497,true)
+  assert.match(advance(g,497,true),/연타/)
   hit(g,-5)
   assert.equal(g.hit.k,3)
   assert.equal(g.early,1)
@@ -346,4 +348,59 @@ test('날짜마다 앞 세 배치가 달라지고 후반의 느린 세 번은 �
     assert.equal(g.hit.extra,0)
   }
   assert.equal(g.f.type,0)
+})
+
+test('2·8·20번째와 고래 도약에서 한 번 빠른 입력 뒤 정각에 다시 맞힌다',()=>{
+  for(const n of [2,8,13,14,20,50,100]){
+    for(const phase of ['앞','뒤']){
+      const g=fresh()
+      while(g.f.n<n)hit(g)
+      const {at,T,w,start}=g.f
+      const t=phase==='앞'?start+T*.44:at-w[2]-60
+      const v=g.v
+      assert.equal(advance(g,t,true),'아직!',n+' '+phase)
+      assert.equal(g.f.error,undefined)
+      assert.equal(g.v,v)
+      advance(g,at,true)
+      assert.equal(g.hit.k,0)
+      assert.equal(g.combo,n)
+      if(n===13)assert.ok(g.hit.jet)
+      if(n===14)assert.ok(g.hit.before>22)
+    }
+  }
+})
+test('한 번 이르면 늦은 창 끝에서도 살리고 다음 박자에 벌점이 없다',()=>{
+  const g=fresh()
+  const {at,w}=g.f
+  assert.equal(advance(g,at-w[2]-70,true),'아직!')
+  advance(g,at+w[2],true)
+  assert.equal(g.hit.k,2)
+  assert.equal(g.late,1)
+  assert.equal(g.early,0)
+  assert.equal(g.f.early,undefined)
+  assert.equal(advance(g,g.f.at-400,true),'아직!')
+  hit(g)
+  assert.equal(g.hit.k,0)
+})
+test('앞 착수보다 늦은 입력은 다음 도약의 만회 기회를 쓰지 않는다',()=>{
+  const g=fresh()
+  for(let i=0;i<3;i++)hit(g)
+  assert.equal(advance(g,g.f.at+200,true),'늦어!')
+  assert.equal(g.f.early,undefined)
+  assert.equal(advance(g,g.f.at-220,true),'아직!')
+  hit(g)
+  assert.equal(g.hit.k,0)
+})
+test('연습 고래도 한 번은 만회할 수 있고 두 번째 이른 입력에는 즉시 경고한다',()=>{
+  const g=Object.assign(fresh(),{lesson:2,done:0})
+  for(let i=0;i<3;i++)hit(g)
+  assert.equal(g.lesson,3)
+  for(const dt of [-480,-300])assert.match(advance(g,g.f.at+dt,true),dt===-480?/아직/:/연타/)
+  hit(g)
+  assert.equal(g.hit.k,3)
+  assert.equal(g.lesson,3)
+  assert.equal(advance(g,g.f.at-310,true),'아직!')
+  hit(g)
+  assert.equal(g.lesson,4)
+  assert.equal(g.hit.jet,true)
 })

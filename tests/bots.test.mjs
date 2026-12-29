@@ -80,3 +80,44 @@ test('같은 300개 입력을 120일에 적용했을 때 일별 시간과 거리
     }
   }
 })
+
+test('일반·고래·분수·문어·느린 구간에서 초당 3~15회 연타는 방치보다 이득이 없다',()=>{
+  for(const n of [1,13,14,50,98,100,101,107]){
+    const start=launch(1,'2026-12-29')
+    while(start.f.n<n)advance(start,start.f.at,true)
+    if(n===13)assert.equal(start.f.type,1)
+    if(n===14)assert.ok(start.hit.jet)
+    if(n===50)assert.equal(start.f.type,3)
+    if(n===101)assert.equal(start.f.T,400)
+    if(n===107)assert.equal(start.f.type,4)
+    const idle=structuredClone(start)
+    advance(idle,1e6)
+    for(const hz of [3,4,5,6,8,10,15]){
+      for(let phase=0;phase<1000;phase++){
+        const g=structuredClone(start)
+        for(let t=g.f.start+phase/hz;!g.end&&t<=idle.end+1000;t+=1000/hz)advance(g,t,true)
+        assert.ok(g.end<=idle.end&&g.count<=idle.count&&g.d<=idle.d,`${n}회 ${hz}Hz ${phase}`)
+      }
+    }
+  }
+})
+test('320ms 회오리에서 정상 박자는 살리고 더 빠른 4~15Hz 연타는 막는다',()=>{
+  const ref=launch(1,'2026-12-29')
+  while(ref.f.n<216)advance(ref,ref.f.at,true)
+  assert.equal(ref.f.T,320)
+  const idle=structuredClone(ref)
+  advance(idle,1e6)
+  const timed=structuredClone(ref)
+  for(let i=1;i<=3;i++)advance(timed,ref.f.start+i*1000/3,true)
+  assert.equal(timed.streak,0)
+  assert.equal(timed.combo,218)
+  for(const rate of [3,4,5,6,8,10,15]){
+    for(let phase=0;phase<1000;phase++){
+      const g=structuredClone(ref)
+      for(let t=g.f.start+phase/rate;!g.end&&t<idle.end+1500;t+=1000/rate)advance(g,t,true)
+      // 333ms 간격은 세 번 모두 회오리의 정상 판정 창에 들어갈 수 있다.
+      if(rate===3)assert.ok(g.end&&g.count<=idle.count+3)
+      else assert.ok(g.end<=idle.end&&g.count<=idle.count&&g.d<=idle.d)
+    }
+  }
+})
