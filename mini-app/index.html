@@ -16,7 +16,8 @@ const CFG={
  levels:[0,100,180,400,700,1000,1900], names:['조약돌','윤돌','물결돌','수정','황금 돌','무지개 오팔','우주 돌'],
  radius:62, ringSpeed:.16, perspective:.45, mark:260,
  morph:520, quiet:200, particles:32,
- seas:[250,600,1000], freeze:45, result:720, lock:400, retryHold:180, audioLimit:200, ready:900
+ seas:[250,600,1000], freeze:45, result:720, lock:400, retryHold:180, audioLimit:200, ready:900,
+ startBonus:[35,15], goodCharge:.75, headShow:1100
 }
 const {min,max,floor,abs,imul}=Math
 function level(d){return CFG.levels.filter(x=>d>=x).length-1}
@@ -80,8 +81,9 @@ function travel(g,t){
  return g.scrolled+(distance(g,t)-g.d)*[1,.61,.38,.2][min(g.streak,3)]
 }
 function launch(q,day,start=0){
+ const head=q>=1?CFG.startBonus[0]:q>=CFG.goodCharge?CFG.startBonus[1]:0
  return {level:0,v:CFG.launch+CFG.boost*q,day,events:course(day),f:flight(1,start),
-  d:0,from:start,count:0,combo:0,best:0,early:0,late:0,missed:0,streak:0,scrolled:0}
+  d:head,from:start,count:0,combo:0,best:0,early:0,late:0,missed:0,streak:0,scrolled:head,headStart:head,begin:start}
 }
 function distance(g,t){
  return g.d+g.v*((g.end??t)-g.from)/1000
@@ -610,7 +612,9 @@ const {sin,cos,PI}=Math,tau=2*PI,clamp=x=>min(1,max(0,x))
 let c=canvas.getContext('2d'), W=0,H=0,L=0,S=0
 function resize(){
  const r=min(2.5,devicePixelRatio), w=canvas.clientWidth,h=canvas.clientHeight
- const turn=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:499px)').matches
+ const p=doc.querySelector('section'), rp=doc.querySelector('#rankPanel')
+ const editing=(!!p&&!p.hidden)||(!!rp&&!rp.hidden)||!!doc.activeElement?.matches?.('input,textarea')
+ const turn=!editing&&matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:499px)').matches
  $('#turn').hidden=!turn
  if(!w||!h||turn){S=0;pauseGame();return}
  S=min(w/390,h/618,1.65)
@@ -1191,15 +1195,29 @@ function play(g,t){
  const f=g.f,d=distance(g,t),p=clamp((t-f.start)/f.T)
  const hit=g.hit,k=hit?.k,age=t-hit?.t
  const i=g.level,m=(t-g.morph)/C.morph, y=H*.68
+ const introDur=g.headStart>=35?850:g.headStart>0?650:0
+ const ia=t-(g.begin??f.start), introP=introDur&&ia>=0&&ia<introDur?clamp(ia/introDur):-1
+ const shown=introP>=0?d*(1-(1-introP)**3):d
  const stop=k===0?clamp(1-age/C.freeze):0
  const x=131, loss=min(3,g.streak),scroll=travel(g,t)
- const rise=min(H*.30,C.height*(f.T/1000)**2*H*.215*(hit?.jet?1.32:1))
+ const rise=min(H*.30,C.height*(f.T/1000)**2*H*.215*(hit?.jet?1.32:1))*(introP>=0&&!motion?1+.3*(1-introP):1)
  const height=lift(g,t,rise)
  const bottom=g.end?y+105*clamp((t-g.end)/450):y-height
  const a=sin(2*PI*p)*(loss?.16*loss:-.18)
  const z=.88,cy=bottom-[37,37,38,42,36,38,40][i]*z*(1-stop*.48)
  group(0,!motion&&stop?sin(t*.67)*2:0)
  sea(d,t,scroll)
+ if(introP>=0&&!motion){
+  for(let j=0;j<7;j++){
+   const len=64+((j*37)%70)+110*(1-introP)
+   const span=W+len*2+240
+   const sx=L+W+len+120-(j*53+ia*(1.5+j*.22))%span
+   const sy=y-62-j*23-((j%3)*9)
+   c.globalAlpha=(.3+.55*(1-introP))*(j%2?.75:1)
+   oval(sx,sy,len/2,j%2?1.2:1.6,j%2?gold:white)
+  }
+  c.globalAlpha=1
+ }
  if(!motion&&!loss&&g.v>9)for(let j=0;j<9;j++){
   const sx=L+mod(j*79-scroll*30,W+140)-70
   oval(sx,y-42-j*21,g.v*1.4,1.3,'#ffffff91')
@@ -1224,6 +1242,21 @@ function play(g,t){
  if(g.end)c.globalAlpha=1-clamp((t-g.end)/510)
  else if(loss){
   c.beginPath();c.rect(L,0,W,y+2);c.clip()
+ }
+ if(introP>=0){
+  const g35=g.headStart===35, cols=g35?[gold,'#fff3a6',white,aqua]:[aqua,white,'#d7fbff',gold]
+  const tl=(g35?210:170)*(.78+.22*(1-introP))
+  for(let j=0;j<10;j++){
+   const q=j/9
+   c.globalAlpha=(1-q)*(g35?.85:.75)*(1-introP*.5)
+   oval(x-14-q*tl,cy+8+q*16+sin(j*.9+ia*.02)*3,26*(1-q*.75)+4,13*(1-q*.75)+2,cols[j%cols.length])
+  }
+  c.globalAlpha=1
+  for(let j=0;j<6;j++){
+   c.globalAlpha=(1-j/6)*.9*(1-introP*.5)
+   shine(x-30-j*34+sin(j*2+ia/90)*8,cy-14-j*7+cos(j*1.7+ia/110)*9,8-j*.8,j%2?white:cols[0])
+  }
+  c.globalAlpha=1
  }
  if(i===6)for(let j=0;j<(floor(d/500)-3)*4;j++)shine(x-104+11*j,cy-11+sin(j+t/140)*16,8,tint[j%7])
  stone(x,cy,z,i,mood,t,stop,a,true,loss)
@@ -1252,8 +1285,25 @@ function play(g,t){
   bold('연습  '+g.lesson+' / 5',195,39,24,gold)
   bold(['','','과녁에 맞춰 톡!  '+g.done+' / 3','고래 · 넓어진 띠에 딱!','회오리 · 세 번 연속 좋아 이상!','문어 · 길게 기다렸다 딱!'][g.lesson],195,97,22)
  }else{
-  bold(floor(d)+'m',195,52,46,white,8)
+  bold(floor(shown)+'m',195,52,46,white,8)
   bold(g.count+'번   ·   '+g.combo+'연속',195,102,22,gold,5)
+ }
+ if(g.headStart){
+  const ha=t-(g.begin??f.start)
+  if(ha>=0&&ha<C.headShow){
+   const u=ha/C.headShow, boom=1+.28*(1-clamp(ha/190))**2
+   c.globalAlpha=1-u*u
+   group(195,y-95-14*u,boom)
+   if(g.headStart===35){
+    bold('파워 스타트! +'+g.headStart+'m',0,0,31,gold,8)
+    for(let j=0;j<5;j++)shine(-118+j*59,-30+sin(j*2.3+ha/120)*9,5+(j%2)*3,j%2?white:gold)
+   }else{
+    bold('나이스 스타트! +'+g.headStart+'m',0,0,26,aqua,7)
+    for(let j=0;j<3;j++)shine(-84+j*84,-26+sin(j*2+ha/140)*7,6,j%2?gold:white)
+   }
+   pop()
+   c.globalAlpha=1
+  }
  }
  if(note&&t-g.notice<390&&!(hit?.t>g.notice))bold(note,277,H*.25,note===spam?25:30,gold)
  else if(hit&&(age<min(500,f.T*.82)||t-hit.feedback<300)){
@@ -1519,13 +1569,18 @@ function up(e,id){
  cancelCharge()
  if(prepare)return
  game=launch(power(duration),today(),t)
- if(training)Object.assign(game,{lesson:2,done:0})
+ if(training)Object.assign(game,{lesson:2,done:0,headStart:0,d:0,scrolled:0})
  else game.flag=store.all
  lastFrame=t
  buzz(12)
+ if(game.headStart===35)buzz([18,22,24])
  const released=t+offset
  unlock().then(ok=>{
-  if(ok&&!doc.hidden&&performance.now()-released<=C.audioLimit)tone(180,630,200,.13)
+  if(ok&&!doc.hidden&&performance.now()-released<=C.audioLimit){
+   tone(180,630,200,.13)
+   if(game.headStart===35){tone(660,1320,150,.1,95,'triangle');tone(880,1760,160,.08,225,'triangle')}
+   else if(game.headStart===15)tone(587,1175,130,.08,95)
+  }
  })
 }
 canvas.onlostpointercapture=canvas.onpointerleave=e=>{
