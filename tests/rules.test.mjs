@@ -49,7 +49,7 @@ test('처음 세 번은 두 배, 모든 판정 경계에서 양끝을 포함한�
         g.f=flight(n,0)
         hit(g,w*sign)
         assert.equal(g.hit.k,k)
-        close(g.v,20*[1,.994,.96][k]+(k?0:.3)-.02-CFG.slope*n)
+        close(g.v,20*[1,.994,.96][k]+(k===0?.55:k===1?.15:0)-.02-CFG.slope*n)
       }
     }
   }
@@ -219,7 +219,7 @@ test('최대 힘으로 방치해도 4~5번 안에 60m 미만에서 멈추며 변
 test('연속 첨벙은 점점 더 감속하고 아슬, 좋아, 딱 모두 초기화한다',()=>{
   for(const offset of [0,60,120]){
     const g=fresh()
-    for(const [n,mult] of [.85,.72,.49].entries()){
+    for(const [n,mult] of [.88,.72,.49].entries()){
       const before=g.v
       hit(g,-400)
       close(g.v,before*mult-CFG.drag-CFG.slope*(n+1))
@@ -229,7 +229,7 @@ test('연속 첨벙은 점점 더 감속하고 아슬, 좋아, 딱 모두 초기
     assert.equal(g.streak,0)
     const v=g.v
     hit(g,-350)
-    close(g.v,v*.85-CFG.drag-CFG.slope*5)
+    close(g.v,v*.88-CFG.drag-CFG.slope*5)
   }
 })
 test('고리 반지름으로 읽은 판정과 실제 누른 판정은 착수 전후와 경계에서 일치한다',()=>{

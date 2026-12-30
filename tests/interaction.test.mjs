@@ -106,15 +106,14 @@ test('발사음은 오디오 재개가 200ms 이내에 끝난 경우에만 한 �
     assert.equal(run('starts'),delay<=200?1:0)
   }
 })
-test('공유 요청이 거절되면 문구를 선택한다',async()=>{
+test('복사가 막히면 문구를 선택한다',async()=>{
   const {run}=screen()
   await run(`
     let selected
-    const navigator={share:async()=>{throw Error('denied')}}
     document.createRange=()=>({selectNodeContents:node=>{selected=node.textContent}})
     const getSelection=()=>({removeAllRanges(){},addRange(){}})
     $('#words').textContent='오늘의 바다 512m'
-    $('#share').onclick()
+    $('#copy').onclick()
   `)
   assert.equal(run('selected'),'오늘의 바다 512m')
 })
