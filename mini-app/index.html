@@ -1628,7 +1628,7 @@ doc.onvisibilitychange=()=>{
  if(doc.hidden)pauseGame()
  else{
   paintBest()
-  refreshRanking()
+  loadRanking()
  }
 }
 function resume(t){
@@ -1689,7 +1689,8 @@ const rankBtn=$('#rankBtn'),rankHint=$('#rankHint'),rankPanel=$('#rankPanel'),ra
  rankClose=$('#rankClose'),rankList=$('#rankList'),rankEmpty=$('#rankEmpty'),rankCount=$('#rankCount'),
  nickInput=$('#nickInput'),rankSubmit=$('#rankSubmit'),rankMsg=$('#rankMsg'),rankMine=$('#rankMine'),
  rankRoNote=$('#rankReadOnly'),myBest=$('#myBest'),myBestSub=$('#myBestSub')
-const NICK_KEY='pongpong-nick'
+/* 닉네임은 모두가 함께 쓰는 localStorage에 두지 않는다. 본인 것은 서버 me, 임시 값은 기기·세션별 sessionStorage만 쓴다. */
+const NICK_KEY='pongpong-nick-local'
 const RO_TEXT='보기 전용 화면에서는 기록을 등록할 수 없어요'
 let rankData={rankings:[],player_count:0}
 let rankMe=null
@@ -1698,8 +1699,19 @@ let rankBusy=false
 
 function fmtNum(n){const v=max(0,Math.trunc(Number(n)||0));return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
 function cleanNick(v){return String(v??'').replace(/[\u0000-\u001f\u007f-\u009f]/g,'').trim().slice(0,16)}
-function storedNick(){try{return cleanNick(localStorage.getItem(NICK_KEY)||'')}catch{return ''}}
-function saveStoredNick(v){try{if(v)localStorage.setItem(NICK_KEY,v);else localStorage.removeItem(NICK_KEY)}catch{}}
+function storedNick(){
+ if(rankMe&&rankMe.nickname)return cleanNick(rankMe.nickname)
+ try{return cleanNick(sessionStorage.getItem(NICK_KEY)||'')}catch{return ''}
+}
+function saveStoredNick(v){try{if(v)sessionStorage.setItem(NICK_KEY,v);else sessionStorage.removeItem(NICK_KEY)}catch{}}
+function fillOwnNick(){
+ const n=rankMe&&rankMe.nickname?cleanNick(rankMe.nickname):''
+ if(!n)return
+ const ni=$('#nickInput'),cn=$('#cardNick')
+ if(ni&&!ni.value)ni.value=n
+ if(cn&&!cn.value)cn.value=n
+ saveStoredNick(n)
+}
 function myBestRecord(){
  let all=0,skips=0
  try{
@@ -1728,9 +1740,8 @@ function initialRanking(){
 }
 rankData=initialRanking()
 function isMine(e){
- if(rankMe&&e)return e.rank===rankMe.rank&&e.nickname===rankMe.nickname&&e.distance===rankMe.distance&&e.skips===rankMe.skips
- if(rankReadOnly&&!rankMe){const n=storedNick();return !!n&&!!e&&e.nickname===n}
- return false
+ if(!rankMe||!e)return false
+ return e.rank===rankMe.rank&&e.nickname===rankMe.nickname&&e.distance===rankMe.distance&&e.skips===rankMe.skips
 }
 function rankRow(e){
  const li=doc.createElement('li')
@@ -1756,7 +1767,7 @@ function renderRank(){
  if(rankReadOnly)rankRoNote.textContent=RO_TEXT
  rankSubmit.disabled=rankReadOnly||rankBusy
 }
-async function refreshRanking(){
+async function loadRanking(){
  if(rankBusy)return
  rankBusy=true
  try{
@@ -1767,6 +1778,7 @@ async function refreshRanking(){
   rankData={rankings:j.rankings,player_count:Number.isFinite(Number(j.player_count))?Number(j.player_count):j.rankings.length}
   rankMe=j.me&&typeof j.me==='object'?j.me:null
   rankReadOnly=false
+  fillOwnNick()
  }catch{
   rankReadOnly=true
  }finally{
@@ -1796,7 +1808,7 @@ function openRank(){
  rankBtn.setAttribute('aria-expanded','true')
  renderRank()
  try{rankSheet.focus({preventScroll:true})}catch{}
- refreshRanking()
+ loadRanking()
 }
 function closeRank(){
  if(rankPanel.hidden)return
@@ -1826,6 +1838,7 @@ async function submitRankScore(){
   rankData={rankings:j.rankings,player_count:Number.isFinite(Number(j.player_count))?Number(j.player_count):j.rankings.length}
   rankMe=j.me&&typeof j.me==='object'?j.me:null
   rankReadOnly=false
+  fillOwnNick()
   if(j.updated)rankMsg.textContent='새 최고 기록을 랭킹에 등록했어요!'
   else if(prevMe&&rankMe&&prevMe.nickname!==rankMe.nickname)rankMsg.textContent='닉네임을 바꿨어요. 기록은 그대로예요.'
   else if(prevMe&&prevMe.distance>best.distance)rankMsg.textContent='이미 더 높은 기록('+fmtNum(prevMe.distance)+'m)이 등록되어 있어요.'
@@ -1856,6 +1869,7 @@ function applyScoreResult(j,mode){
  rankData={rankings:j.rankings,player_count:Number.isFinite(Number(j.player_count))?Number(j.player_count):j.rankings.length}
  rankMe=j.me&&typeof j.me==='object'?j.me:null
  rankReadOnly=false
+ fillOwnNick()
  paintBest()
  renderRank()
  if(rankMe){
@@ -1922,6 +1936,7 @@ nickInput.addEventListener('input',()=>{const v=cleanNick(nickInput.value);if(v)
 nickInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitRankScore()}})
 paintBest()
 renderRank()
+if(location.protocol!=='file:')loadRanking()
 resize()
 frame()
 </script>
