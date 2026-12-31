@@ -31,8 +31,8 @@ function play(i,sd,miss,spam,q=1){
 test('봇마다 2,000판을 던진다',()=>{
   const rows=[]
   for(const [bot,sd,miss,min,max] of [
-    ['초보',95,.08,20,40],['보통',55,.02,40,70],['고수',28,0,75,120],
-    ['신',0,0,0,240],['방치',0,1],['연타',0,0]
+    ['초보',95,.08,40,41],['보통',55,.02,78,79],['고수',28,0,145,146],
+    ['신',0,0,183,184],['방치',0,1],['연타',0,0]
   ]){
     const games=Array.from({length:2000},(_,i)=>play(i,sd,miss,bot==='연타'))
     function median(j){
@@ -48,7 +48,9 @@ test('봇마다 2,000판을 던진다',()=>{
   console.table(rows)
   for(const row of rows.slice(0,4))assert.ok(row.time>=row.min&&row.time<=row.max,row.bot)
   assert.ok(rows[3].longest<240)
-  assert.ok(rows[4].count<=5&&rows[4].meters<60)
+  assert.equal(rows[4].count,4)
+  assert.equal(rows[4].meters,101.8)
+  assert.equal(rows[4].time,4.09)
   for(const key of ['time','meters','count'])assert.ok(rows[5][key]<=rows[4][key])
 })
 

@@ -14,13 +14,15 @@ function hit(g,offset=0){
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`)
 
 test('파일 크기와 실행 제약',()=>{
-  assert.ok(html.length<40000)
-  assert.doesNotMatch(html,/https?:|prompt:|\b(?:fetch|Worker|alert|confirm|speechSynthesis)\b|window\./)
+  assert.ok(html.length<110000)
+  assert.doesNotMatch(html,/https?:|prompt:|\b(?:Worker|alert|confirm|speechSynthesis|XMLHttpRequest|WebSocket)\b|window\./)
+  assert.equal(html.match(/\bfetch\(/g)?.length,1)
+  assert.match(html,/fetch\(score\?'api\/score':'api\/ranking'/)
 })
 test('힘은 1.2초마다 왕복하고 톡 눌러도 날아간다',()=>{
   assert.deepEqual([0,300,552,600,648,900,1200,1800].map(power),[0,.5,1,1,1,.5,0,1])
-  assert.equal(launch(0,day).v,16)
-  assert.equal(fresh().v,20)
+  assert.equal(launch(0,day).v,22)
+  assert.equal(fresh().v,22)
 })
 test('매일 한국 자정에 배치가 바뀌며 예고와 회오리가 겹치지 않는다',()=>{
   assert.equal(today(Date.parse('2026-12-29T14:59:59Z')),day)
@@ -49,7 +51,12 @@ test('처음 세 번은 두 배, 모든 판정 경계에서 양끝을 포함한�
         g.f=flight(n,0)
         hit(g,w*sign)
         assert.equal(g.hit.k,k)
-        close(g.v,20*[1,.994,.96][k]+(k===0?.55:k===1?.15:0)-.02-CFG.slope*n)
+        close(g.v,Math.min(22,22*[1,.994,.96][k]+[.55,.15,0][k])-.02-CFG.slope*n)
+        const low=fresh()
+        low.v=12
+        low.f=flight(n,0)
+        hit(low,w*sign)
+        close(low.v,12*[1,.994,.96][k]+[.55,.15,0][k]-.02-CFG.slope*n)
       }
     }
   }
@@ -78,7 +85,7 @@ test('전반부와 후반부에 한 번씩 너무 일찍 누르면 연타로 첨
   assert.equal(g.early,1)
   assert.equal(g.combo,0)
   assert.equal(g.f.start,994)
-  close(g.v,17-.02-CFG.slope)
+  close(g.v,22*.88-.02-CFG.slope)
 })
 test('늦은 창 동안 다음 도약 중이며 확정 순간까지 거리가 연속이다',()=>{
   const g=fresh()
@@ -87,7 +94,7 @@ test('늦은 창 동안 다음 도약 중이며 확정 순간까지 거리가 �
   assert.equal(g.f.start,994)
   assert.equal(g.f.at,1982)
   const before=distance(g,1094)
-  close(before,21.88)
+  close(before,35+22*1.094)
   advance(g,1094,true)
   close(distance(g,1094),before)
   close(distance(g,1294),before+.2*g.v)
@@ -157,7 +164,8 @@ test('일곱 단계 경계와 새 판 초기화',()=>{
   assert.equal(level(10000),6)
   const other=fresh()
   assert.equal(other.level,0)
-  assert.equal(other.d,0)
+  assert.equal(other.d,35)
+  assert.equal(launch(0,day).d,0)
   assert.equal(other.morph,undefined)
 })
 test('착수 직전 200ms에는 변신을 미루며 판정, 속도, 박자, 거리가 그대로다',()=>{
@@ -205,16 +213,20 @@ test('상한에 막힌 문어 보너스는 표시하지 않고 여유가 있을 
   low.v=12
   partial.v=21.2
   hit(g);hit(low);hit(partial)
-  close(partial.hit.bonus,.5)
+  close(partial.hit.bonus,.25)
   assert.equal(g.hit.bonus,0)
   assert.equal(low.hit.bonus,1)
 })
-test('최대 힘으로 방치해도 4~5번 안에 60m 미만에서 멈추며 변신하지 않는다',()=>{
-  const g=fresh()
-  advance(g,10000)
-  assert.ok(g.end&&g.count>=4&&g.count<=5)
-  assert.ok(g.d<60)
-  assert.equal(level(g.d),0)
+test('방치하면 네 번 튕기고 시작 보너스만큼 거리가 늘어난다',()=>{
+  for(const [ms,bonus] of [[0,0],[449,0],[450,15],[551,15],[552,35],[648,35],[649,15],[750,15],[751,0]]){
+    const g=launch(power(ms),day)
+    assert.equal(g.headStart,bonus)
+    advance(g,10000)
+    assert.ok(g.end)
+    assert.equal(g.count,4)
+    close(g.d,66.770600318128+bonus)
+    assert.equal(level(g.d),bonus===35?1:0)
+  }
 })
 test('연속 첨벙은 점점 더 감속하고 아슬, 좋아, 딱 모두 초기화한다',()=>{
   for(const offset of [0,60,120]){
@@ -279,7 +291,7 @@ test('60ms 늦게 눌러도 65초 이상 버티며 한 번 놓친 뒤 10번 맞�
   for(let n=1;n<20;n++)hit(g)
   const before=g.v
   advance(g,g.f.at+300)
-  assert.ok(g.v<before-3)
+  close(g.v,before*.88-.02-CFG.slope*20)
   for(let i=0;i<10;i++)hit(g)
   assert.equal(g.combo,10)
   assert.equal(g.hit.prize,CFG.prize)
@@ -319,7 +331,7 @@ test('연습은 실패한 단계를 반복하고 힘이 줄지 않으며 세 가
   hit(g,-30)
   assert.equal(g.lesson,6)
   assert.equal(g.hit.bonus,1)
-  assert.equal(g.v,20)
+  assert.equal(g.v,24)
 })
 test('날짜마다 앞 세 배치가 달라지고 후반의 느린 세 번은 미리 알 수 있다',()=>{
   const patterns=new Set()

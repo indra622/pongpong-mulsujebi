@@ -10,17 +10,19 @@ function screen(){
     hidden:true,body:{},
     querySelector(key){
       if(!nodes.has(key))nodes.set(key,{
-        hidden:true,style:{},clientWidth:390,clientHeight:844,
-        setAttribute(){},setPointerCapture(){},focus(){},getContext:()=>({setTransform(){}})
+        hidden:true,style:{},value:'',clientWidth:390,clientHeight:844,
+        classList:{add(){},remove(){}},getBoundingClientRect(){return {width:390,height:844,left:0,top:0,right:390,bottom:844}},
+        addEventListener(name,fn){this['on'+name]=fn},setAttribute(){},setPointerCapture(){},focus(){},getContext:()=>({setTransform(){}})
       })
       return nodes.get(key)
     },
     addEventListener(name,fn){this['on'+name]=fn}
   }
   const ctx=createContext({
-    document,devicePixelRatio:1,performance:{now:()=>now},matchMedia:()=>({matches:false}),
+    document,location:{protocol:"file:"},navigator:{},clearTimeout,setTimeout,AbortController,devicePixelRatio:1,performance:{now:()=>now},matchMedia:()=>({matches:false}),
     ResizeObserver:class{observe(){}},requestAnimationFrame(){}
   })
+  ctx.window=ctx
   const run=code=>runInContext(code,ctx)
   for(const [,source] of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))run(source)
   document.hidden=false
@@ -51,7 +53,7 @@ test('충전은 한 손가락만 맡고 비행 중 다른 손가락이 박자를
   pointer('up',130,2)
   assert.equal(run('game'),undefined)
   pointer('up',600)
-  assert.equal(run('game.v'),20)
+  assert.equal(run('game.v'),22)
   pointer('down',710)
   pointer('down',1594,2)
   pointer('up',1600,2)
@@ -77,8 +79,12 @@ test('재시작은 400ms 보호하고 180ms 미만은 준비만, 길게 누르�
       assert.equal(run('game'),null)
       pointer('down',900)
       pointer('up',910)
-      assert.equal(run('game.v'),16+4/60)
-    }else assert.equal(run('game.v'),duration===180?17.2:20)
+      assert.equal(run('game.v'),22)
+      assert.equal(run('game.d'),0)
+    }else{
+      assert.equal(run('game.v'),22)
+      assert.equal(run('game.d'),duration===180?0:35)
+    }
   }
 })
 test('스페이스 충전 중 포커스를 잃고 키를 밖에서 떼도 다음 클릭이 동작한다',()=>{
@@ -87,7 +93,7 @@ test('스페이스 충전 중 포커스를 잃고 키를 밖에서 떼도 다음
   document.onfocusout?.()
   pointer('down',100)
   pointer('up',700)
-  assert.equal(run('game?.v'),20)
+  assert.equal(run('game?.v'),22)
 })
 test('발사음은 오디오 재개가 200ms 이내에 끝난 경우에만 한 번 난다',async()=>{
   for(const delay of [60,200,201]){
@@ -122,7 +128,7 @@ test('포인터 캡처가 거부돼도 누르고 떼면 날아간다',()=>{
   run("canvas.setPointerCapture=()=>{throw Error('no pointer')}")
   pointer('down',100)
   pointer('up',700)
-  assert.equal(run('game.v'),20)
+  assert.equal(run('game.v'),22)
 })
 test('중단된 오디오가 탭 끝에 다시 실행되고 음소거를 풀면 한 번만 울린다',async()=>{
   const {pointer,run}=screen()
@@ -228,7 +234,7 @@ test('마우스를 끌어 가장자리에 놓으면 다음 터치가 곧바로 �
   run("canvas.onpointerdown({button:0,pointerType:'mouse',pointerId:7,isPrimary:true,timeStamp:0});canvas.onpointermove({pointerId:7,buttons:1,offsetX:18,offsetY:340})")
   assert.equal(run('held'),null)
   pointer('down',100);pointer('up',700)
-  assert.equal(run('game.v'),20)
+  assert.equal(run('game.v'),22)
 })
 
 test('재개 대기 중에도 터치 흔적을 남기고 준비가 끝난 직후 첫 탭을 처리한다',()=>{
@@ -254,4 +260,103 @@ test('크기가 바뀌고 소리가 막힌 상태에서도 캔버스의 두 손�
   pointer('down',1104,3)
   assert.equal(run('game.hit.k'),0)
   assert.equal(run('taps.length'),3)
+})
+
+test('공유 최고 기록과 닫은 초안을 보내지 않고 서버가 확인한 닉네임만 자동 등록한다',async()=>{
+  const {run}=screen()
+  run(`
+    const sent=[]
+    globalThis.fetch=async (url,options)=>{
+      const record=JSON.parse(options.body)
+      sent.push(record)
+      return {ok:true,status:200,json:async()=>({rankings:[],player_count:1,me:{...record,nickname:'서버이름',rank:1},updated:true})}
+    }
+    rankState='ready'
+    store.all=2800;store.skips=210
+    nickInput.value='고민중'
+    closeRank()
+  `)
+  await run("submitScore('rank')")
+  assert.equal(run('sent.length'),0)
+  run('game=launch(0,today());advance(game,50000);finish()')
+  assert.equal(run('sent.length'),0)
+  await run("cardNick.value='최초등록';submitScore('card')")
+  assert.equal(run('JSON.stringify(sent[0])'),JSON.stringify({nickname:'최초등록',distance:66,skips:4}))
+  run("nickInput.value='취소한이름';game=launch(1,today());advance(game,50000);finish()")
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(run('JSON.stringify(sent[1])'),JSON.stringify({nickname:'서버이름',distance:101,skips:4}))
+  assert.equal(run('store.all'),2800)
+})
+test('조회 중에는 안내하고 카드와 랭킹의 중복 입력을 한 번만 제출한다',async()=>{
+  const {run}=screen()
+  run(`
+    location.protocol='https:'
+    let reply,requests=0
+    globalThis.fetch=()=>{requests++;return new Promise(resolve=>{reply=resolve})}
+    const query=loadRanking()
+    game=launch(0,today());advance(game,50000);finish()
+    nickInput.value=cardNick.value='시험'
+    rankSubmit.onclick()
+  `)
+  assert.ok(run("rankSubmit.disabled&&rankRoNote.textContent.includes('불러오는')"))
+  assert.equal(run('requests'),1)
+  await run('reply({ok:true,status:200,json:async()=>({rankings:[],me:null})});query')
+  assert.equal(run('rankEmpty.hidden'),false)
+  run(`
+    const submit=rankSubmit.onclick()
+    cardRankBtn.onclick()
+    for(const input of [cardNick,nickInput])input.onkeydown({key:'Enter',preventDefault(){}})
+    autoRegister()
+  `)
+  assert.equal(run('requests'),2)
+  await run("reply({ok:false,status:422,json:async()=>({error:'이름 오류'})});submit")
+  assert.equal(run('rankMsg.textContent'),'이름 오류')
+  run('nickInput.oninput()')
+  assert.equal(run('rankMsg.textContent'),'')
+  assert.equal(run('rankMe'),null)
+})
+test('이름 길이는 서버처럼 정규화한 유니코드 문자 단위로 센다',()=>{
+  const {run}=screen()
+  assert.equal(run("Array.from(cleanNick('😀'.repeat(16))).length"),16)
+  assert.equal(run("cleanNick('  돌\\u200b\\u202e ')"),'돌')
+})
+test('연습에서 흰 선을 맞히면 거리 보너스 없이 성공을 표시한다',()=>{
+  const {run,pointer}=screen()
+  run('menu(true)')
+  pointer('down',0);pointer('up',552)
+  assert.ok(run('game.practiceStart&&game.lesson===2&&game.headStart===0&&game.d===0'))
+})
+
+test('빈 목록과 등록 500, 다시 조회, 서버의 보기 전용 응답을 구분한다',async()=>{
+  const {run}=screen()
+  await run(`
+    location.protocol='https:'
+    let status=200
+    globalThis.fetch=async()=>({status,ok:status===200,json:async()=>({rankings:[],me:null,player_count:0})})
+    loadRanking()
+  `)
+  assert.ok(run("rankState==='ready'&&!rankEmpty.hidden&&retryRank.hidden"))
+  await run(`
+    sessionBest={distance:66,skips:4}
+    nickInput.value='전송 실패 이름'
+    status=500
+    submitScore('rank')
+  `)
+  assert.ok(run("rankState==='error'&&!retryRank.hidden&&rankEmpty.hidden&&!rankMe"))
+  await run('status=200;retryRank.onclick()')
+  assert.ok(run("rankState==='ready'&&retryRank.hidden"))
+  await run('status=403;loadRanking()')
+  assert.ok(run("rankState==='readonly'&&rankEmpty.hidden&&cardRank.hidden&&retryRank.hidden"))
+})
+
+test('거리와 횟수는 한 판에서 함께 고르고 서버가 아는 더 높은 내 기록도 유지한다',()=>{
+  const {run}=screen()
+  run(`
+    rankMe={nickname:'내 이름',distance:785,skips:65}
+    store.all=3500;store.skips=325
+    sessionBest={distance:720,skips:82}
+  `)
+  assert.deepEqual([...run('[myBestRecord().distance,myBestRecord().skips]')],[785,65])
+  run('sessionBest.distance=785')
+  assert.deepEqual([...run('[myBestRecord().distance,myBestRecord().skips]')],[785,82])
 })

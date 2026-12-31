@@ -18,8 +18,8 @@ app = Flask(__name__)
 KST = timezone(timedelta(hours=9))
 TOP_N = 20
 NICK_MAX = 16
-MAX_DISTANCE = 1_000_000
-MAX_SKIPS = 10_000
+MAX_DISTANCE = 4_200
+MAX_SKIPS = 420
 
 
 def _data_dir():
@@ -111,7 +111,8 @@ def _clean_nickname(value):
     """Trim, drop control/format characters, and validate length 1..16."""
     if not isinstance(value, str):
         return None
-    cleaned = "".join(ch for ch in value if not unicodedata.category(ch).startswith("C"))
+    cleaned = "".join(ch for ch in unicodedata.normalize("NFC", value)
+                      if not unicodedata.category(ch).startswith("C"))
     cleaned = cleaned.strip()
     if not cleaned or len(cleaned) > NICK_MAX:
         return None
@@ -123,8 +124,10 @@ def _parse_distance(value):
         return None
     if isinstance(value, float) and not math.isfinite(value):
         return None
+    if isinstance(value, float) and not value.is_integer():
+        return None
     distance = int(value)
-    if distance < 0 or distance > MAX_DISTANCE:
+    if distance <= 0 or distance > MAX_DISTANCE:
         return None
     return distance
 
@@ -136,9 +139,19 @@ def _parse_skips(value):
         if not math.isfinite(value) or not value.is_integer():
             return None
     skips = int(value)
-    if skips < 0 or skips > MAX_SKIPS:
+    if skips < 2 or skips > MAX_SKIPS:
         return None
     return skips
+
+
+def _plausible(distance, skips):
+    # First landing at 21.868 m. Even a whirlpool takes 80% of a normal hop.
+    # Allow 24 m/s throughout, one long hop per 14, start bonus and late input.
+    seconds = sum(max(400, 1000 - 6*n) for n in range(1, skips + 1)) / 1000
+    # A slow section can also add 3 * .18 s after each event from hop 103.
+    extra = math.ceil(skips / 14) * .5 + math.ceil(max(0, skips - 102) / 14) * .54
+    minimum = math.floor(21.868 + 4 * .8 * (seconds - .994))
+    return minimum <= distance <= 35 + math.ceil(24 * (seconds + extra + .3))
 
 
 def _bad(message, status=400):
@@ -164,7 +177,10 @@ def ranking():
     try:
         _init_db(conn)
         entries, count, me = _snapshot(conn, user_id)
-        return jsonify(rankings=entries, player_count=count, me=me)
+        response = jsonify(rankings=entries, player_count=count, me=me)
+        if not user_id:
+            response.headers["X-Ranking-Read-Only"] = "1"
+        return response
     finally:
         conn.close()
 
@@ -185,11 +201,14 @@ def score():
 
     distance = _parse_distance(data.get("distance"))
     if distance is None:
-        return _bad("distance는 0 이상 1000000 이하의 숫자여야 해요.")
+        return _bad("거리는 1~4200m 사이의 정수여야 해요.")
 
     skips = _parse_skips(data.get("skips"))
     if skips is None:
-        return _bad("skips는 0 이상 10000 이하의 정수여야 해요.")
+        return _bad("튕긴 횟수는 2~420회 사이의 정수여야 해요.")
+
+    if not _plausible(distance, skips):
+        return _bad("거리와 튕긴 횟수가 맞지 않아요.")
 
     conn = _connect()
     try:

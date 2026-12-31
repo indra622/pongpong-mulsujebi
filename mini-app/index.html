@@ -29,9 +29,12 @@ function evolve(g,t){
   return true
  }
 }
-function power(ms){
+function chargeRatio(ms){
  const phase=ms%CFG.charge
- const q=2*min(phase,CFG.charge-phase)/CFG.charge
+ return 2*min(phase,CFG.charge-phase)/CFG.charge
+}
+function power(ms){
+ const q=chargeRatio(ms)
  return q>=CFG.full?1:q
 }
 function today(t=Date.now()){
@@ -206,7 +209,7 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 .cr-row{display:flex;align-items:center;gap:6px;width:100%}
 .cr-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #cardNick{flex:1;min-width:0;min-height:44px;padding:8px 12px;border:2px solid #092e49;border-radius:14px;background:#fff9e6;color:#092e49;font:800 16px system-ui;-webkit-user-select:text;user-select:text;touch-action:auto}
-#cardNick::placeholder{color:#6b8494;font-weight:700}
+#cardNick::placeholder{color:#405e71;font-weight:700}
 #cardNick:focus{outline:none;border-color:#ffdb47;box-shadow:0 0 0 3px rgba(255,219,71,.35)}
 #cardRankBtn{flex:none;background:#ffdb47}
 #cardRankView{flex:none;background:#fff9e6;font-size:15px;padding:8px 13px}
@@ -292,8 +295,12 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 /* 공동 랭킹 */
 #rankBtn{left:82px;top:8px}
 #rankBtn.hot{background:#ffdb47;box-shadow:0 0 0 3px rgba(255,219,71,.5),0 3px #092e49}
-#rankHint{position:fixed;left:50%;top:max(60px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);z-index:30;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;max-width:calc(100vw - 24px);padding:7px 18px;border-radius:999px;border:2px solid #092e49;background:linear-gradient(180deg,#fff3a6 0%,#ffdb47 55%,#ffc72e 100%);color:#092e49;font:900 15px Pretendard,Jua,system-ui,sans-serif;box-shadow:0 4px 0 #092e49,0 10px 22px rgba(0,10,30,.35);white-space:nowrap;cursor:pointer}
-#rankHint[hidden]{display:none}
+#rankHint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:30;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;max-width:calc(100vw - 24px);padding:7px 18px;border-radius:999px;border:2px solid #092e49;background:linear-gradient(180deg,#fff3a6 0%,#ffdb47 55%,#ffc72e 100%);color:#092e49;font:900 15px Pretendard,Jua,system-ui,sans-serif;box-shadow:0 4px 0 #092e49,0 10px 22px rgba(0,10,30,.35);white-space:nowrap;cursor:pointer}
+#rankHint[hidden],#saveCard[hidden],#rankList[hidden]{display:none}
+#rankHint:not([hidden])~#rankBtn{visibility:hidden}
+#retryRank{margin-top:12px}
+#rankPanel .rk-ro{font-size:16px;line-height:1.55;word-break:keep-all}
+#cardTip{line-height:1.4}
 #rankHint:active{transform:translateX(-50%) translateY(2px);box-shadow:0 2px 0 #092e49}
 #rankPanel{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));background:rgba(3,14,32,.66);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);overflow:hidden;font-family:Pretendard,system-ui,sans-serif;color:#fff9e6}
 #rankPanel[hidden]{display:none}
@@ -311,18 +318,18 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 #rankPanel .rk-best-s{font-size:13px;font-weight:800;color:#cfefff}
 #rankPanel .rk-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #nickInput{display:block;width:100%;margin-top:10px;min-height:46px;padding:10px 14px;border-radius:14px;border:2px solid rgba(140,220,255,.45);background:rgba(3,20,44,.78);color:#fff;font:800 16px Pretendard,system-ui,sans-serif;letter-spacing:-.01em}
-#nickInput::placeholder{color:#8fb6cf;font-weight:600}
+#nickInput::placeholder{color:#bddcef;font-weight:600}
 #nickInput:focus{outline:none;border-color:#ffdb47;box-shadow:0 0 0 3px rgba(255,219,71,.25)}
 #rankSubmit{display:block;width:100%;margin-top:10px;min-height:48px;border-radius:16px;border:2px solid #092e49;background:linear-gradient(180deg,#fff3a6 0%,#ffdb47 55%,#ffc72e 100%);color:#092e49;font:900 17px Pretendard,system-ui,sans-serif;box-shadow:0 4px 0 #092e49;padding:8px 12px;cursor:pointer}
 #rankSubmit:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #092e49}
 #rankSubmit:disabled{opacity:.55;filter:grayscale(.35);cursor:default}
 #rankPanel .rk-msg{min-height:18px;margin:8px 2px 0;font-size:13.5px;font-weight:800;line-height:1.4;color:#ffdb47}
 #rankPanel .rk-mine{margin:6px 2px 0;font-size:13.5px;font-weight:800;color:#9fe8ff}
-#rankPanel .rk-ro{margin:8px 0 0;padding:9px 11px;border-radius:12px;background:rgba(255,86,71,.16);border:1.5px solid rgba(255,145,130,.45);font-size:13px;font-weight:800;line-height:1.4;color:#ffd2cc}
+#rankPanel .rk-ro{margin:12px 0 0;padding:14px;border-radius:12px;background:#173e59;color:#fff9e6}
 #rankPanel .rk-mine[hidden],#rankPanel .rk-ro[hidden],#rankPanel .rk-empty[hidden]{display:none}
 #rankPanel .rk-list-wrap{margin-top:14px}
 #rankPanel .rk-list-head,#rankPanel .rk-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto 52px;gap:8px;align-items:center}
-#rankPanel .rk-list-head{padding:0 10px 6px;font-size:11px;font-weight:800;color:#9fc2da;white-space:nowrap}
+#rankPanel .rk-list-head{padding:0 10px 6px;font-size:12px;font-weight:800;color:#9fc2da;white-space:nowrap}
 #rankPanel .rk-list-head span:nth-child(3),#rankPanel .rk-list-head span:nth-child(4),#rankPanel .rk-dist,#rankPanel .rk-skips{text-align:right}
 #rankList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 #rankPanel .rk-row{padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);font-size:15px;font-weight:800}
@@ -332,7 +339,7 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 #rankPanel .rk-row.top2 .rk-rank{background:#d8e6f2;color:#092e49}
 #rankPanel .rk-row.top3 .rk-rank{background:#e8b482;color:#092e49}
 #rankPanel .rk-row.me .rk-rank{background:#ffdb47;color:#092e49}
-#rankPanel .rk-nick{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:15px}
+#rankPanel .rk-nick{min-width:0;overflow-wrap:anywhere;color:#fff;font-size:15px}
 #rankPanel .rk-dist{color:#fff9e6;font-variant-numeric:tabular-nums;white-space:nowrap}
 #rankPanel .rk-skips{color:#9fe8ff;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 #rankPanel .rk-empty{margin:8px 0 2px;padding:18px 12px;border-radius:16px;border:1.5px dashed rgba(140,220,255,.4);text-align:center;font-size:14px;font-weight:800;line-height:1.5;color:#cfefff;word-break:keep-all}
@@ -340,6 +347,13 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 #rankPanel .rk-guide p{margin:0}
 #rankPanel .rk-guide b{color:#ffdb47;font-weight:900}
 
+@media(max-width:380px){
+ #rankHint{font-size:13px;padding:6px 8px}
+ #rankPanel .rk-sheet{padding:12px 9px}
+ #rankPanel .rk-list-head,#rankPanel .rk-row{grid-template-columns:30px minmax(0,1fr) auto 44px;gap:5px;padding:7px 5px}
+ .card-actions>*{padding-inline:9px!important}
+}
+@media(max-height:540px){section:not([hidden]){gap:6px;padding-block:8px}}
 </style>
 <main>
 <div id="pv" data-s="main" aria-hidden="true">
@@ -552,17 +566,17 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 <button id="post" hidden aria-label="기록 카드"></button>
 <button class="nav" id="learn">연습</button>
 <button class="nav" id="ask">?</button>
+<button id="rankHint" type="button" hidden>🏆 새 기록! 랭킹에 올리기</button>
 <button class="nav" id="rankBtn" aria-haspopup="dialog" aria-expanded="false">랭킹</button>
 <button class="nav" id="go" hidden></button>
 </main>
-<button id="rankHint" type="button" hidden>🏆 새 기록! 랭킹에 올리기</button>
 <section hidden>
 <img alt="이번 판 기록 카드">
 <div id="words"></div>
 <div id="cardRank" class="card-rank" hidden>
 <div id="cardRankAsk" class="cr-row" hidden>
 <label class="cr-sr" for="cardNick">닉네임</label>
-<input id="cardNick" type="text" maxlength="16" placeholder="닉네임 (최대 16자)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+<input id="cardNick" type="text" placeholder="닉네임 (최대 16자)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
 <button id="cardRankBtn" type="button">올리기</button>
 </div>
 <div id="cardRankDone" class="cr-row" hidden>
@@ -572,11 +586,11 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 <p id="cardRankMsg" class="cr-msg" role="status" aria-live="polite"></p>
 </div>
 <div class="card-actions">
-<a id="saveCard" download="pongpong-card.png" role="button">사진 저장·공유</a>
+<a id="saveCard" download="pongpong-card.png" role="button">사진 저장</a>
 <button id="copy">문구 복사</button>
 <button id="close">닫기</button>
 </div>
-<small>사진 저장·공유를 누르면 저장하거나 다른 앱으로 보낼 수 있어요.</small>
+<small id="cardTip" role="status"></small>
 </section>
 <div id="turn" hidden>세로로 돌려 주세요</div>
 <div id="rankPanel" hidden role="dialog" aria-modal="true" aria-labelledby="rankTitle">
@@ -588,17 +602,20 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 <p class="rk-count"><span id="rankCount">0</span>명 참여 중 · 상위 20명</p>
 <div class="rk-me">
 <div class="rk-best"><span class="rk-best-l">내 최고 기록</span><strong id="myBest">0m</strong><span id="myBestSub" class="rk-best-s">0번 튕김</span></div>
+<div id="rankForm">
 <label class="rk-sr" for="nickInput">닉네임</label>
-<input id="nickInput" type="text" maxlength="16" placeholder="닉네임 (최대 16자)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+<input id="nickInput" type="text" placeholder="닉네임 (최대 16자)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
 <button id="rankSubmit" class="rk-submit" type="button">내 최고 기록 등록</button>
+</div>
 <p id="rankMine" class="rk-mine" hidden></p>
 <p id="rankMsg" class="rk-msg" role="status" aria-live="polite"></p>
-<p id="rankReadOnly" class="rk-ro" hidden>보기 전용 화면에서는 기록을 등록할 수 없어요</p>
 </div>
+<p id="rankReadOnly" class="rk-ro" role="status" hidden></p>
+<button id="retryRank" hidden>다시 시도</button>
 <div class="rk-list-wrap">
 <div class="rk-list-head" aria-hidden="true"><span>순위</span><span>닉네임</span><span>최고 거리</span><span>튕김 횟수</span></div>
 <ol id="rankList" class="rk-list" aria-label="상위 20명 랭킹"></ol>
-<p id="rankEmpty" class="rk-empty" hidden>아직 등록된 기록이 없어요. 첫 번째 우주 돌이 되어 보세요!</p>
+<p id="rankEmpty" class="rk-empty" hidden>아직 등록된 기록이 없어요. 첫 기록을 올려 보세요!</p>
 </div>
 <div class="rk-guide"><p>친구랑 랭킹 대결하려면 오른쪽 위 <b>⋯ → 공유 → 함께 사용하기</b>로 초대해 보세요! (스토어에서 받은 복사본마다 각자 따로 랭킹이 모여요)</p></div>
 </div>
@@ -623,6 +640,11 @@ function measureTopSlot(){
  const gap=rb&&ab&&ab.l>rb.r?{l:rb.r,r:ab.l,t:min(rb.t,ab.t),b:max(rb.b,ab.b)}:null
  topSlot={gap,rowY:gap?(gap.t+gap.b)/2:30/S,belowY:bottom+6/S+9}
 }
+function resultLayout(){
+ const reserved=60/S
+ const scale=min(1,(H-reserved)/582)
+ return {scale,top:(H+reserved)/2-282*scale}
+}
 function resize(){
  const r=min(2.5,devicePixelRatio), w=canvas.clientWidth,h=canvas.clientHeight
  const p=doc.querySelector('section'), rp=doc.querySelector('#rankPanel')
@@ -636,7 +658,8 @@ function resize(){
  c.setTransform(S*r,0,0,S*r,-L*S*r,0)
  place(ask,254,12,48,48)
  place(sound,330,12,48,48)
- place(post,244,H*.5+207,126,72)
+ const {scale,top}=resultLayout()
+ place(post,195+49*scale,top+489*scale,126*scale,72*scale)
  measureTopSlot()
 }
 function place(el,x,y,w,h){
@@ -903,7 +926,7 @@ function menu(practice){
  preview();controls()
  canvas.focus()
 }
-ask.onclick=()=>{help=!help;cancelCharge();post.hidden=help||shown==null;preview();controls()}
+ask.onclick=()=>{hideRankHint();help=!help;cancelCharge();post.hidden=help||shown==null;preview();controls()}
 learn.onclick=()=>menu(!training)
 go.onclick=()=>menu(help)
 function controls(){
@@ -914,12 +937,13 @@ function controls(){
  learn.hidden=help||!!game&&!training
  ask.hidden=training||!!game&&shown==null
  sound.hidden=help
- rankBtn.hidden=!!game&&shown==null
+ rankBtn.hidden=training||help||!!game&&shown==null
  go.hidden=!help&&!done
  learn.textContent=training?'그만':'연습'
  learn.style.background=training||store.all?cream:gold
  ask.textContent=help?'×':'?'
  ask.ariaLabel=help?'닫기':'게임 설명'
+ measureTopSlot()
  go.textContent=help?'연습 시작':'이제 진짜로!'
 }
 const hints=['','고래가 오면 과녁이 넓어져요','회오리! 세 번 빨라져요','문어가 한 번 높이 띄워요','세 번은 천천히 튀어요']
@@ -931,11 +955,11 @@ function guide(t){
  label('따로 누르는 아이템은 없어요.',0,-h+28,20)
  label('늘 과녁에 맞춰 톡!',0,-h+56,24,'#007265')
  const rows=[
- ['꾹 누르다 떼면 출발','물에 닿을 때마다 한 번씩 톡!'],
+ ['꾹 누르다 떼면 출발','노란 칸 +15m · 흰 선부터 +35m'],
  ['고리가 주황 띠 안에 쏙','양옆에 삼각형이 뜨면 딱!'],
- ['번개 옆은 남은 힘','맞히면 차고 놓치면 줄어요.'],
+ ['‘좋아’도 힘을 보태요','후반엔 ‘좋아’도 힘이 줄어요'],
  ['고래는 과녁을 넓혀요','딱! 치면 분수 타고 힘 +2'],
- ['회오리는 세 번 빨라져요','세 번 다 좋아 이상이면 힘 +1'],
+ ['회오리는 세 번 빨라져요','모두 ‘좋아’나 ‘딱!’이면 힘 +1'],
  ['문어는 한 번 높이 띄워요','길게 기다렸다 딱! 치면 힘 +1']]
  for(let j=0;j<6;j++){
   group(0,-h+109+j*(2*h-175)/5)
@@ -952,7 +976,7 @@ function guide(t){
    pop()
   }
   label(rows[j][0],44,-10,18)
-  label(rows[j][1],44,13,15,'#345772')
+  label(rows[j][1],44,13,14,'#345772')
   pop()
  }
  pop()
@@ -977,7 +1001,7 @@ function intro(t){
  label(wtext,wX,wY,18)
  if(training){
   bold('돌 던지기',195,H*.205,43,gold)
-  bold('꾹 누르고 있다가 힘이 차면 떼세요',195,H*.31,20)
+  bold('흰 선에서 떼면 파워 스타트!',195,H*.31,20)
  }else{
  /* 짧은 화면에서 둘째 줄 배지가 로고와 닿지 않도록 로고를 필요한 만큼만 내린다. */
  const tSc=min(1,H/785),tY=max(H*.227,wY+11.5+6+100*tSc)
@@ -1013,10 +1037,19 @@ function intro(t){
   pill(195,H*.804,282,'꾹 누르다 떼면 출발!')
   bold(training?'연습에선 가라앉지 않아요':'돌이 물에 닿을 때마다 톡!',195,H*.804+66,21,white,5)
  }else{
-  bold(q===1?'지금!':'손을 떼면 날아가요',195,H*.77,25,q===1?gold:white)
-  box(45,H*.82,300,36,18,ink)
-  box(50,H*.82+5,26+264*q,26,13,q===1?red:gold)
-  box(312,H*.82,4,36,2,white)
+  const bar=H*.82, pos=r=>50+290*r
+  bold('흰 선에서 떼면 +35m',195,H*.77,23,q===1?gold:white)
+  box(45,bar,300,36,12,ink)
+  box(pos(C.goodCharge),bar+5,290*(C.full-C.goodCharge),26,0,gold)
+  box(pos(C.full),bar+5,290*(1-C.full),26,4,red)
+  const fill=chargeRatio(t-held)
+  box(50,bar+5,290*min(fill,C.goodCharge),26,4,aqua)
+  group(pos(fill),bar)
+  draw('M-7-9H7L0 3Z M-7 45H7L0 33Z',cream,ink,2)
+  pop()
+  label('+15',pos((C.full+C.goodCharge)/2),bar+18,15)
+  box(pos(C.full)-2,bar-3,4,42,2,white)
+  bold('노란 구간에서 떼면 +15m',195,bar+63,18,gold,4)
  }
  if(!training&&store.all)bold('최고 '+store.all+'m',195,H*.71,19,gold,4)
 }
@@ -1310,6 +1343,7 @@ function play(g,t){
   bold(floor(shown)+'m',195,52,46,white,8)
   bold(g.count+'번   ·   '+g.combo+'연속',195,102,22,gold,5)
  }
+ if(g.practiceStart&&t-g.begin<C.headShow)bold('파워 스타트!',195,H*.82,30,gold)
  if(g.headStart){
   const ha=t-(g.begin??f.start)
   if(ha>=0&&ha<C.headShow){
@@ -1339,6 +1373,7 @@ function play(g,t){
  }
  if(hit?.prize&&age<min(720,f.T))bold(g.combo+'연속! '+(g.v>=C.cap-C.drag-C.slope*g.count?'최고 속도':'힘 충전'),134,H*.792,20,gold,5)
  if(g.lesson){
+  if(g.practiceStart&&t-g.begin<C.headShow)return
   bold(g.wait?'지금 톡!':k===3&&!hit.e?'놓쳤어요. 다시 톡!':hints[f.type]||'과녁이 노랗게 차면 톡!',195,H*.86,22)
   return
  }
@@ -1401,8 +1436,8 @@ const stat=g=>g.count+'번 튕겼어요   ·   최고 '+g.best+'연속'
 function result(g,t){
  sea(g.d,t)
  box(L,0,W,H,0,'#0829464a')
- const off=H*.5-282, i=g.level, d=floor(g.d)
- group(0,off)
+ const {scale,top}=resultLayout(),i=g.level,d=floor(g.d)
+ group(195*(1-scale),top,scale)
  box(25,74,340,390,27,ink,ink,4)
  box(25,67,340,390,27,cream,ink,4)
  stone(195,64,1.26,i,2,t,0,-.1)
@@ -1420,6 +1455,7 @@ function result(g,t){
  label(hint,195,352,17,'#38536b')
  box(43,382,304,56,19,'#cef2e8')
  nextStone(g,410)
+ if(temporary)bold('이 화면을 닫으면 기록이 사라져요',195,479,16,white,4)
  pill(130,522,212,'한 번 더!')
  pill(306,522,120,'기록 카드',cream)
  pop()
@@ -1451,10 +1487,10 @@ function card(){
  $('#words').textContent='퐁퐁 물수제비에서 '+C.names[i]+(i===3?'으로 ':'로 ')+g.count+'번 튕겨서 '+d+'m 갔어요!'
  $('#copy').textContent='문구 복사'
  const save=$('#saveCard')
+ save.hidden=!canExport
+ $('#cardTip').textContent=canExport?'사진 저장을 누르거나 화면을 캡처해 주세요.':'화면을 캡처해 주세요.'
  save.href=url
  save.download='pongpong-'+g.day+'-'+d+'m.png'
- cardRankMsgText=''
- if(!cardNick.value)cardNick.value=storedNick()
  paintCardRank()
  panel.hidden=false
 }
@@ -1462,12 +1498,15 @@ function selectWords(){
  const r=doc.createRange(), s=getSelection()
  r.selectNodeContents($('#words'))
  s.removeAllRanges();s.addRange(r)
+ $('#cardTip').textContent=s.toString()?'문구를 선택했어요. 직접 복사해 주세요.':'문구를 선택해 직접 복사해 주세요.'
 }
 $('#copy').onclick=async()=>{
+ $('#copy').textContent='문구 복사'
  try{
-  if(doc.featurePolicy?.allowsFeature('clipboard-write')===false)return selectWords()
+  if(doc.featurePolicy?.allowedFeatures?.().includes('clipboard-write')===false)return selectWords()
   await navigator.clipboard.writeText($('#words').textContent)
-  $('#copy').textContent='복사했어요'
+  $('#copy').textContent='복사됐어요'
+  if(!canExport)$('#cardTip').textContent='화면을 캡처해 주세요.'
  }catch{selectWords()}
 }
 $('#close').onclick=()=>{panel.hidden=true;getSelection().removeAllRanges()}
@@ -1557,7 +1596,7 @@ function stalled(t){
  }
 }
 function down(e,id){
- if(!S||help||!panel.hidden||doc.hidden||game?.lesson===6)return
+ if(!S||help||!rankPanel.hidden||!panel.hidden||doc.hidden||game?.lesson===6)return
  touchFX(e)
  const t=resume(time(e))
  stalled(t)
@@ -1574,6 +1613,7 @@ function down(e,id){
  canvas.focus({preventScroll:true})
  retry=shown!=null
  if(retry){
+  hideRankHint()
   game=shown=null
   post.hidden=true
  }
@@ -1591,7 +1631,7 @@ function up(e,id){
  cancelCharge()
  if(prepare)return
  game=launch(power(duration),today(),t)
- if(training)Object.assign(game,{lesson:2,done:0,headStart:0,d:0,scrolled:0})
+ if(training)Object.assign(game,{lesson:2,done:0,practiceStart:game.headStart===C.startBonus[0],headStart:0,d:0,scrolled:0})
  else game.flag=store.all
  lastFrame=t
  buzz(12)
@@ -1711,56 +1751,58 @@ const rankBtn=$('#rankBtn'),rankHint=$('#rankHint'),rankPanel=$('#rankPanel'),ra
  rankClose=$('#rankClose'),rankList=$('#rankList'),rankEmpty=$('#rankEmpty'),rankCount=$('#rankCount'),
  nickInput=$('#nickInput'),rankSubmit=$('#rankSubmit'),rankMsg=$('#rankMsg'),rankMine=$('#rankMine'),
  rankRoNote=$('#rankReadOnly'),myBest=$('#myBest'),myBestSub=$('#myBestSub')
-/* 닉네임은 모두가 함께 쓰는 localStorage에 두지 않는다. 본인 것은 서버 me, 임시 값은 기기·세션별 sessionStorage만 쓴다. */
-const NICK_KEY='pongpong-nick-local'
-const RO_TEXT='보기 전용 화면에서는 기록을 등록할 수 없어요'
-let rankData={rankings:[],player_count:0}
-let rankMe=null
-let rankReadOnly=false
-let rankBusy=false
-
-function fmtNum(n){const v=max(0,Math.trunc(Number(n)||0));return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
-function cleanNick(v){return String(v??'').replace(/[\u0000-\u001f\u007f-\u009f]/g,'').trim().slice(0,16)}
-function storedNick(){
- if(rankMe&&rankMe.nickname)return cleanNick(rankMe.nickname)
- try{return cleanNick(sessionStorage.getItem(NICK_KEY)||'')}catch{return ''}
+// 실행 설정은 정책 함수 안에만 있다. 주입된 JSON 리터럴을 읽고 코드 자체는 실행하지 않는다.
+function capabilities(){
+ if(typeof globalThis.pickleArtifactPolicy!=='function')return {}
+ for(const script of doc.scripts){
+  const match=script.textContent.match(/\brun\s*=\s*JSON\.parse\(("(?:[^"\\]|\\.)*")\)/)
+  if(!match)continue
+  try{
+   const run=JSON.parse(JSON.parse(match[1]))
+   return {backend:run.backend,exports:run.exports,storage:run.storage?.local?.mode}
+  }catch{return {}}
+ }
+ return {}
 }
-function saveStoredNick(v){try{if(v)sessionStorage.setItem(NICK_KEY,v);else sessionStorage.removeItem(NICK_KEY)}catch{}}
-function fillOwnNick(){
- const n=rankMe&&rankMe.nickname?cleanNick(rankMe.nickname):''
- if(!n)return
- const ni=$('#nickInput'),cn=$('#cardNick')
- if(ni&&!ni.value)ni.value=n
- if(cn&&!cn.value)cn.value=n
- saveStoredNick(n)
-}
-function myBestRecord(){
- let all=0,skips=0
+const caps=capabilities()
+function pickleWebFrame(){
+ if(location.href!=='about:srcdoc')return false
  try{
-  const raw=localStorage.getItem(key)
-  if(raw){
-   const d=JSON.parse(raw)
-   if(d&&Number.isFinite(d.all)&&d.all>=0&&d.all<100000)all=Math.trunc(d.all)
-   if(d&&Number.isFinite(d.skips)&&d.skips>=0&&d.skips<100000)skips=Math.trunc(d.skips)
-  }
- }catch{}
- if(store&&Number.isFinite(store.all))all=max(all,store.all)
- if(store&&Number.isFinite(store.skips))skips=max(skips,store.skips)
- return {distance:min(1000000,all),skips:min(10000,skips)}
+  const base=new URL($('base').href)
+  return base.hostname==='pickle.com'&&/^\/s\/[^/]+\/f\//.test(base.pathname)
+ }catch{return false}
+}
+const webRun=pickleWebFrame()
+const webOnly=webRun&&caps.backend===false&&!globalThis.initialData
+const temporary=webOnly&&caps.storage==='silent'
+const canExport=caps.exports===true||(globalThis.top===globalThis&&'download' in $('#saveCard'))
+const cardRank=$('#cardRank'),cardRankAsk=$('#cardRankAsk'),cardRankDone=$('#cardRankDone'),
+ cardRankDoneText=$('#cardRankDoneText'),cardRankMsg=$('#cardRankMsg'),cardNick=$('#cardNick'),
+ cardRankBtn=$('#cardRankBtn'),cardRankView=$('#cardRankView'),retryRank=$('#retryRank')
+let rankState=webOnly?'web':caps.backend===false||location.protocol==='file:'?'readonly':'loading'
+let rankData=Array.isArray(globalThis.initialData?.rankings)?globalThis.initialData:null
+let rankMe=null,sessionBest=null,sending=false,loading=false,pendingAuto=false
+const retryText='지금은 연결이 안 돼요. 잠시 뒤 다시 해 주세요.'
+const webText='랭킹은 피클 앱에서 이용할 수 있어요. 화면 위쪽 버튼으로 피클을 열거나 설치해 주세요.'
+const RO_TEXT='보기 전용 화면에서는 기록을 등록할 수 없어요.'
+const nicknameError='닉네임은 1~16자로 입력해 주세요.'
+
+function fmtNum(n){return max(0,Math.trunc(Number(n)||0)).toLocaleString('ko-KR')}
+function cleanNick(v){
+ return String(v??'').normalize('NFC').replace(/\p{C}/gu,'').trim()
+}
+function better(a,b){
+ return !!a&&(!b||a.distance>b.distance||a.distance===b.distance&&a.skips>b.skips)
+}
+// 공유 저장소의 최고 기록에는 플레이어 식별자가 없다. 거리와 횟수는 항상 한 판에서 고른다.
+function myBestRecord(){
+ return better(sessionBest,rankMe)?sessionBest:rankMe
 }
 function paintBest(){
- const b=myBestRecord()
- myBest.textContent=fmtNum(b.distance)+'m'
- myBestSub.textContent=fmtNum(b.skips)+'번 튕김'
+ const best=myBestRecord()
+ myBest.textContent=best?fmtNum(best.distance)+'m':'—'
+ myBestSub.textContent=best?fmtNum(best.skips)+'번 튕김':'먼저 한 판 해 보세요.'
 }
-function initialRanking(){
- const d=window.initialData
- if(d&&typeof d==='object'&&Array.isArray(d.rankings)){
-  return {rankings:d.rankings,player_count:Number.isFinite(Number(d.player_count))?Number(d.player_count):d.rankings.length}
- }
- return {rankings:[],player_count:0}
-}
-rankData=initialRanking()
 function isMine(e){
  if(!rankMe||!e)return false
  return e.rank===rankMe.rank&&e.nickname===rankMe.nickname&&e.distance===rankMe.distance&&e.skips===rankMe.skips
@@ -1777,188 +1819,184 @@ function rankRow(e){
  li.append(a,b,c,s)
  return li
 }
-function renderRank(){
- const list=Array.isArray(rankData.rankings)?rankData.rankings:[]
- rankList.textContent=''
- for(const e of list)rankList.appendChild(rankRow(e))
- rankEmpty.hidden=list.length>0
- rankCount.textContent=fmtNum(rankData.player_count!=null?rankData.player_count:list.length)
- if(rankMe){rankMine.hidden=false;rankMine.textContent='내 랭킹 '+rankMe.rank+'위 · '+fmtNum(rankMe.distance)+'m · '+fmtNum(rankMe.skips)+'번'}
- else rankMine.hidden=true
- rankRoNote.hidden=!rankReadOnly
- if(rankReadOnly)rankRoNote.textContent=RO_TEXT
- rankSubmit.disabled=rankReadOnly||rankBusy
+function hideRankHint(){
+ rankHint.hidden=true
+ rankBtn.classList.remove('hot')
+ clearTimeout(rankOnFinish.timer)
 }
-async function loadRanking(){
- if(rankBusy)return
- rankBusy=true
- try{
-  const res=await fetch('api/ranking',{cache:'no-store'})
-  if(!res.ok)throw new Error('http '+res.status)
-  const j=await res.json()
-  if(!j||!Array.isArray(j.rankings))throw new Error('bad data')
-  rankData={rankings:j.rankings,player_count:Number.isFinite(Number(j.player_count))?Number(j.player_count):j.rankings.length}
-  rankMe=j.me&&typeof j.me==='object'?j.me:null
-  rankReadOnly=false
-  fillOwnNick()
- }catch{
-  rankReadOnly=true
- }finally{
-  rankBusy=false
-  paintBest()
-  renderRank()
- }
-}
-function hideRankHint(){rankHint.hidden=true;clearTimeout(rankOnFinish.timer)}
-function rankOnFinish(d,isRecord){
- paintBest()
- if(isRecord&&d>0){
+function rankOnFinish(distance,isRecord){
+ if(distance<=0)return
+ const result={distance,skips:game.count}
+ if(better(result,sessionBest))sessionBest=result
+ rankMsg.textContent=cardRankMsg.textContent=''
+ if(isRecord&&rankState==='ready'&&!rankMe&&!help&&rankPanel.hidden&&!doc.hidden){
   rankBtn.classList.add('hot')
   rankHint.hidden=false
   clearTimeout(rankOnFinish.timer)
   rankOnFinish.timer=setTimeout(()=>{rankHint.hidden=true},8000)
  }
- autoRegister()
+ renderRank()
+ if(loading)pendingAuto=true
+ else autoRegister()
+}
+function renderRank(){
+ const ready=rankState==='ready',failed=rankState==='error',web=rankState==='web'
+ const readonly=rankState==='readonly',busy=sending||loading
+ const entries=rankData?.rankings||[]
+ const listVisible=!web&&!!rankData&&(ready||readonly||entries.length>0)
+ if(!ready)hideRankHint()
+ paintBest()
+ $('.rk-count').hidden=!listVisible
+ $('.rk-list-wrap').hidden=!listVisible
+ $('.rk-me').hidden=web||readonly&&!myBestRecord()
+ $('.rk-guide').hidden=!ready
+ $('#rankForm').hidden=!(ready||loading)
+ rankSubmit.disabled=nickInput.disabled=busy
+ rankSubmit.textContent=loading?'목록 불러오는 중…':sending?'등록 중…':'내 최고 기록 등록'
+ rankCount.textContent=fmtNum(rankData?.player_count??entries.length)
+ rankEmpty.hidden=!ready||entries.length>0
+ rankMine.hidden=!rankMe||!listVisible
+ if(rankMe)rankMine.textContent='내 랭킹 '+rankMe.rank+'위 · '+fmtNum(rankMe.distance)+'m · '+fmtNum(rankMe.skips)+'번'
+ rankList.textContent=''
+ if(listVisible)for(const e of entries)rankList.appendChild(rankRow(e))
+ rankMsg.hidden=!ready
+ rankRoNote.hidden=ready
+ if(web)rankRoNote.textContent=webText
+ else if(readonly)rankRoNote.textContent=RO_TEXT
+ else if(failed)rankRoNote.textContent=retryText+(listVisible?' 아래는 이전에 불러온 목록이에요.':'')
+ else rankRoNote.textContent=loading?'랭킹을 불러오는 중이에요.':''
+ retryRank.hidden=!failed
+ paintCardRank()
+}
+function paintCardRank(){
+ const done=!!rankMe&&!better(sessionBest,rankMe)
+ const busy=loading||sending
+ cardRank.hidden=rankState==='web'||rankState==='readonly'
+ cardRankAsk.hidden=busy||done||rankState!=='ready'
+ cardRankDone.hidden=!cardRankAsk.hidden
+ cardRankBtn.disabled=busy
+ cardRankView.hidden=busy
+ cardRankView.textContent=rankState==='error'?'다시 시도':'전체 보기'
+ cardRankDoneText.textContent=loading?'랭킹을 불러오는 중이에요.':sending?'등록 중…':
+  rankState==='error'?retryText:done?'🏆 내 랭킹 '+rankMe.rank+'위 · '+fmtNum(rankMe.distance)+'m':''
 }
 function openRank(){
  hideRankHint()
- rankBtn.classList.remove('hot')
- const saved=storedNick()
- if(saved&&!nickInput.value)nickInput.value=saved
- paintBest()
+ rankMsg.textContent=''
  rankPanel.hidden=false
  rankBtn.setAttribute('aria-expanded','true')
- renderRank()
  try{rankSheet.focus({preventScroll:true})}catch{}
+ renderRank()
  loadRanking()
 }
 function closeRank(){
- if(rankPanel.hidden)return
  rankPanel.hidden=true
  rankBtn.setAttribute('aria-expanded','false')
  try{rankBtn.focus({preventScroll:true})}catch{}
 }
-async function submitRankScore(){
- if(rankReadOnly){rankMsg.textContent=RO_TEXT;return}
- if(rankBusy)return
- const nick=cleanNick(nickInput.value)
- if(!nick){rankMsg.textContent='닉네임을 1~16자로 입력해 주세요.';try{nickInput.focus()}catch{};return}
- nickInput.value=nick
- saveStoredNick(nick)
- const best=myBestRecord(),prevMe=rankMe
- rankBusy=true;rankSubmit.disabled=true;rankMsg.textContent='등록 중…'
+function applyRanking(j){
+ if(!Array.isArray(j?.rankings)||j.rankings.some(e=>!e||typeof e.nickname!=='string'))throw Error('ranking')
+ if(j.me!=null&&(typeof j.me.nickname!=='string'||!Number.isInteger(j.me.distance)||!Number.isInteger(j.me.skips)))throw Error('player')
+ rankData=j
+ rankMe=j.me?.nickname?j.me:null
+ for(const input of [nickInput,cardNick]){
+  if(!input.value&&rankMe)input.value=rankMe.nickname
+ }
+ rankState=j.read_only===true?'readonly':'ready'
+}
+async function rankRequest(score){
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),6000)
  try{
-  let res
-  try{
-   res=await fetch('api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:nick,distance:best.distance,skips:best.skips})})
-  }catch{
-   rankReadOnly=true;rankMsg.textContent='';return
+  const options=score
+   ?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(score)}
+   :{cache:'no-store'}
+  const res=await fetch(score?'api/score':'api/ranking',{...options,signal:controller.signal})
+  if(res.status===403||res.status===401){
+   rankState='readonly'
+   if(!score)rankData=rankMe=null
+   return
   }
-  const j=await res.json().catch(()=>null)
-  if(res.status>=400&&res.status<500){rankMsg.textContent=j&&typeof j.error==='string'?j.error:'입력 내용을 확인해 주세요.';return}
-  if(!res.ok||!j||!Array.isArray(j.rankings)){rankMsg.textContent='등록에 실패했어요. 잠시 뒤 다시 시도해 주세요.';return}
-  rankData={rankings:j.rankings,player_count:Number.isFinite(Number(j.player_count))?Number(j.player_count):j.rankings.length}
-  rankMe=j.me&&typeof j.me==='object'?j.me:null
-  rankReadOnly=false
-  fillOwnNick()
-  if(j.updated)rankMsg.textContent='새 최고 기록을 랭킹에 등록했어요!'
-  else if(prevMe&&rankMe&&prevMe.nickname!==rankMe.nickname)rankMsg.textContent='닉네임을 바꿨어요. 기록은 그대로예요.'
-  else if(prevMe&&prevMe.distance>best.distance)rankMsg.textContent='이미 더 높은 기록('+fmtNum(prevMe.distance)+'m)이 등록되어 있어요.'
-  else if(prevMe&&prevMe.distance===best.distance&&prevMe.skips>best.skips)rankMsg.textContent='이미 더 많은 튕김 기록('+fmtNum(prevMe.skips)+'번)이 등록되어 있어요.'
-  else rankMsg.textContent='이미 등록된 기록이에요.'
-  paintBest()
- }finally{
-  rankBusy=false
-  renderRank()
- }
+  const j=await res.json()
+  if(!res.ok){
+   if(score&&res.status>=400&&res.status<500&&res.status!==408&&res.status!==429){
+    return {error:j?.error||'입력 내용을 확인해 주세요.'}
+   }
+   throw Error('connection')
+  }
+  if(score&&!j?.me?.nickname)throw Error('score')
+  applyRanking(j)
+  if(res.headers?.get('X-Ranking-Read-Only')==='1')rankState='readonly'
+  return j
+ }catch{
+  if(rankState!=='web')rankState='error'
+ }finally{clearTimeout(timer)}
 }
-/* ===== 결과 카드 랭킹 한 줄 ===== */
-const cardRank=$('#cardRank'),cardRankAsk=$('#cardRankAsk'),cardRankDone=$('#cardRankDone'),
- cardRankDoneText=$('#cardRankDoneText'),cardRankMsg=$('#cardRankMsg'),cardNick=$('#cardNick'),
- cardRankBtn=$('#cardRankBtn'),cardRankView=$('#cardRankView')
-let cardRankState='off',cardRankText='',cardRankMsgText='',autoRegBusy=false
-function paintCardRank(){
- const show=cardRankState!=='off'
- cardRank.hidden=!show
- if(!show)return
- cardRankAsk.hidden=cardRankState!=='ask'
- cardRankDone.hidden=!(cardRankState==='done'||cardRankState==='busy')
- cardRankView.hidden=cardRankState!=='done'
- cardRankDoneText.textContent=cardRankText
- cardRankMsg.textContent=cardRankMsgText
-}
-function applyScoreResult(j,mode){
- rankData={rankings:j.rankings,player_count:Number.isFinite(Number(j.player_count))?Number(j.player_count):j.rankings.length}
- rankMe=j.me&&typeof j.me==='object'?j.me:null
- rankReadOnly=false
- fillOwnNick()
- paintBest()
+async function loadRanking(){
+ if(loading||sending||rankState==='web'||caps.backend===false||location.protocol==='file:')return
+ loading=true
+ rankState='loading'
+ rankMsg.textContent=cardRankMsg.textContent=''
  renderRank()
- if(rankMe){
-  cardRankState='done'
-  cardRankText=j.updated?'🏆 랭킹 '+rankMe.rank+'위로 '+(mode==='auto'?'자동 ':'')+'등록됐어요!':'🏆 내 랭킹 '+rankMe.rank+'위 · '+fmtNum(rankMe.distance)+'m'
- }else cardRankState='off'
- paintCardRank()
+ await rankRequest()
+ loading=false
+ renderRank()
+ if(pendingAuto){pendingAuto=false;autoRegister()}
 }
-async function postScore(nickname,best){
- try{
-  const res=await fetch('api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname,distance:best.distance,skips:best.skips})})
-  const j=await res.json().catch(()=>null)
-  if(!res.ok||!j||!Array.isArray(j.rankings))return {ok:false,status:res.status,error:j&&typeof j.error==='string'?j.error:''}
-  return {ok:true,j}
- }catch{return null}
-}
-async function autoRegister(){
- const best=myBestRecord(),nick=storedNick()
- cardRankMsgText=''
- if(rankReadOnly||best.distance<=0){cardRankState='off';paintCardRank();return}
- if(!nick){cardRankState='ask';cardRankText='';paintCardRank();return}
- if(rankMe&&rankMe.nickname===nick&&rankMe.distance>=best.distance&&rankMe.skips>=best.skips){
-  cardRankState='done'
-  cardRankText='🏆 내 랭킹 '+rankMe.rank+'위 · '+fmtNum(rankMe.distance)+'m'
-  paintCardRank();return
+async function submitScore(mode){
+ const input=mode==='card'?cardNick:nickInput
+ const msg=mode==='card'?cardRankMsg:rankMsg
+ if(sending||loading||rankState!=='ready')return
+ const best=myBestRecord()
+ if(!(best?.distance>0&&best.skips>0)){msg.textContent='먼저 한 판 해 보세요.';return}
+ const nickname=cleanNick(mode==='auto'?rankMe?.nickname:input.value)
+ if(!nickname||Array.from(nickname).length>16){
+  msg.textContent=nicknameError
+  input.focus()
+  return
  }
- if(autoRegBusy)return
- autoRegBusy=true
- cardRankState='busy';cardRankText='🏆 랭킹 등록 중…'
- paintCardRank()
- const r=await postScore(nick,best)
- autoRegBusy=false
- if(r&&r.ok){applyScoreResult(r.j,'auto');return}
- if(r===null)rankReadOnly=true
- cardRankState=rankMe?'done':'off'
- if(rankMe)cardRankText='🏆 내 랭킹 '+rankMe.rank+'위 · '+fmtNum(rankMe.distance)+'m'
- paintCardRank()
+ sending=true
+ rankMsg.textContent=cardRankMsg.textContent=''
+ renderRank()
+ const prev=rankMe
+ const j=await rankRequest({nickname,distance:best.distance,skips:best.skips})
+ sending=false
+ if(j?.error)msg.textContent=j.error
+ else if(j?.me){
+  hideRankHint()
+  if(mode!=='auto')nickInput.value=cardNick.value=rankMe.nickname
+  rankMsg.textContent=j.updated?'새 최고 기록을 랭킹에 등록했어요!':
+   prev?.nickname!==rankMe.nickname?'닉네임을 바꿨어요. 기록은 그대로예요.':'이미 등록된 기록이에요.'
+  if(mode==='auto'&&j.updated)cardRankMsg.textContent='자동으로 등록했어요!'
+ }
+ renderRank()
+ if(pendingAuto){pendingAuto=false;autoRegister()}
 }
-async function submitCardRank(){
- if(cardRankState!=='ask')return
- const nick=cleanNick(cardNick.value)
- if(!nick){cardRankMsgText='닉네임을 1~16자로 입력해 주세요.';paintCardRank();try{cardNick.focus()}catch{};return}
- cardNick.value=nick
- cardRankBtn.disabled=true
- cardRankMsgText=''
- const r=await postScore(nick,myBestRecord())
- cardRankBtn.disabled=false
- if(r===null){cardRankMsgText='지금은 랭킹에 연결할 수 없어요.';paintCardRank();return}
- if(!r.ok){cardRankMsgText=r.error||'등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.';paintCardRank();return}
- saveStoredNick(nick)
- applyScoreResult(r.j,'manual')
+function autoRegister(){
+ if(sending){pendingAuto=true;return}
+ if(rankState==='ready'&&rankMe&&better(sessionBest,rankMe))submitScore('auto')
 }
-rankBtn.onclick=openRank
-cardRankBtn.onclick=submitCardRank
-cardNick.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitCardRank()}})
-cardRankView.onclick=openRank
+for(const [input,button,msg,mode] of [[nickInput,rankSubmit,rankMsg,'rank'],[cardNick,cardRankBtn,cardRankMsg,'card']]){
+ button.onclick=()=>submitScore(mode)
+ input.addEventListener('input',()=>{msg.textContent=''})
+ input.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitScore(mode)}
+ })
+}
+rankBtn.onclick=rankHint.onclick=openRank
+cardRankView.onclick=()=>rankState==='error'?loadRanking():openRank()
+retryRank.onclick=loadRanking
 rankClose.onclick=closeRank
-rankSubmit.onclick=submitRankScore
-rankHint.onclick=openRank
 rankPanel.addEventListener('click',e=>{if(e.target===rankPanel)closeRank()})
 doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&!rankPanel.hidden)closeRank()})
-nickInput.value=storedNick()
-nickInput.addEventListener('input',()=>{const v=cleanNick(nickInput.value);if(v)saveStoredNick(v)})
-nickInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitRankScore()}})
-paintBest()
+doc.addEventListener('securitypolicyviolation',e=>{
+ if(webRun&&e.effectiveDirective==='connect-src'&&e.disposition==='enforce'){
+  rankState='web'
+  renderRank()
+ }
+})
 renderRank()
-if(location.protocol!=='file:')loadRanking()
+loadRanking()
 resize()
 frame()
 </script>
