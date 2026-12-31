@@ -189,7 +189,7 @@ button{cursor:pointer;color:#092e49;background:#fff9e6;border:2px solid #092e49;
 main .nav{background:#fff9e6;border:2px solid #092e49;min-width:44px;padding:4px 12px;box-shadow:0 3px #092e49}
 #learn{left:12px;top:8px}
 #ask{font-size:22px}
-#learn[hidden]+#ask{left:12px!important}
+#learn[hidden]+#ask{left:12px!important;max-width:66px!important;max-height:66px!important}
 #go{left:50%;transform:translateX(-50%);bottom:5%;background:#ffdb47;min-width:172px;font-size:21px}
 main button{position:absolute;background:none;border:0;padding:0;z-index:5}
 section{background:#072742;text-align:center;inset:0}
@@ -610,6 +610,19 @@ const C=CFG,ink='#092e49', cream='#fff9e6', gold='#ffdb47', red='#ff5647', white
 const motion=matchMedia('(prefers-reduced-motion: reduce)').matches
 const {sin,cos,PI}=Math,tau=2*PI,clamp=x=>min(1,max(0,x))
 let c=canvas.getContext('2d'), W=0,H=0,L=0,S=0
+/* 상단 버튼 줄과 겹치지 않는 배지 자리: 버튼 사이 빈틈(데스크톱) 또는 버튼 줄 아래 둘째 줄(모바일) */
+let topSlot={gap:null,rowY:32,belowY:78}
+function measureTopSlot(){
+ const cr=canvas.getBoundingClientRect()
+ if(!S||!cr.width||!cr.height)return
+ const rel=el=>{const r=el.getBoundingClientRect();return r.width&&r.height?{l:(r.left-cr.left)/S,r:(r.right-cr.left)/S,t:(r.top-cr.top)/S,b:(r.bottom-cr.top)/S}:null}
+ const rs=[learn,rankBtn,ask,sound].map(rel).filter(Boolean)
+ if(!rs.length)return
+ const rb=rel(rankBtn),ab=rel(ask)
+ const bottom=rs.reduce((m,r)=>max(m,r.b),0)
+ const gap=rb&&ab&&ab.l>rb.r?{l:rb.r,r:ab.l,t:min(rb.t,ab.t),b:max(rb.b,ab.b)}:null
+ topSlot={gap,rowY:gap?(gap.t+gap.b)/2:30/S,belowY:bottom+6/S+9}
+}
 function resize(){
  const r=min(2.5,devicePixelRatio), w=canvas.clientWidth,h=canvas.clientHeight
  const p=doc.querySelector('section'), rp=doc.querySelector('#rankPanel')
@@ -624,6 +637,7 @@ function resize(){
  place(ask,254,12,48,48)
  place(sound,330,12,48,48)
  place(post,244,H*.5+207,126,72)
+ measureTopSlot()
 }
 function place(el,x,y,w,h){
  const a=max(44,w*S),b=max(44,h*S)
@@ -954,12 +968,20 @@ function intro(t){
  const charging=held!=null&&(!retry||t-held>=C.retryHold)
  const q=charging?power(t-held):0
  const y=H*.625
- label(training?'연습  1 / 5':['고래 떼가 오는 날','바람 부는 날','문어 소풍날'][seedOf(today())%3],173,32,18)
+ /* 날씨 배지·연습 카운터는 상단 버튼과 겹치지 않는 자리에 그린다. 버튼 사이 빈틈에 가장 긴 문구가 들어가면 그곳에, 아니면 버튼 줄 아래 둘째 줄 중앙에. */
+ const wtext=training?'연습  1 / 5':['고래 떼가 오는 날','바람 부는 날','문어 소풍날'][seedOf(today())%3]
+ c.font='900 18px system-ui, sans-serif'
+ const wNeed=max(c.measureText('고래 떼가 오는 날').width,c.measureText('연습  1 / 5').width)
+ const g=topSlot.gap,inRow=!!g&&wNeed<=g.r-g.l-16/S
+ const wX=inRow?(g.l+g.r)/2:195,wY=inRow?topSlot.rowY:topSlot.belowY
+ label(wtext,wX,wY,18)
  if(training){
   bold('돌 던지기',195,H*.205,43,gold)
   bold('꾹 누르고 있다가 힘이 차면 떼세요',195,H*.31,20)
  }else{
- group(195,H*.227,min(1,H/785),-.065)
+ /* 짧은 화면에서 둘째 줄 배지가 로고와 닿지 않도록 로고를 필요한 만큼만 내린다. */
+ const tSc=min(1,H/785),tY=max(H*.227,wY+11.5+6+100*tSc)
+ group(195,tY,tSc,-.065)
  for(let s of [-1,1]){
   group(s*109,-26,s,0,1)
   draw('M0 17Q7-34 36-33Q54-27 35-12Q9-3 0 17',aqua,ink,4)
