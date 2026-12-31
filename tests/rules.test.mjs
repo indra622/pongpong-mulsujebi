@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {html,CFG,level,evolve,power,today,course,launch,flight,target,distance,advance} from './game.mjs'
+import {html,CFG,level,evolve,power,today,seaDays,seaDay,course,launch,flight,target,distance,advance} from './game.mjs'
 
 const day='2026-12-29'
 const fresh=()=>launch(1,day)
@@ -415,4 +415,30 @@ test('연습 고래도 한 번은 만회할 수 있고 두 번째 이른 입력�
   hit(g)
   assert.equal(g.lesson,4)
   assert.equal(g.hit.jet,true)
+})
+
+test('오늘의 바다 문구가 1년 동안 실제로 더 자주 배정된 이벤트와 일치한다',()=>{
+  const names=['고래 떼가 오는 날','바람 부는 날','문어 소풍날']
+  const visits=['고래가 자주 와요','회오리가 자주 와요','문어가 자주 와요']
+  const totals=names.map(()=>[0,0,0,0])
+  for(let i=1;i<=365;i++){
+    const date=today(Date.UTC(2026,0,i))
+    const theme=seaDay(date)
+    const rows=Object.entries(course(date))
+    // 세 종류가 모두 나올 수 있는 구간부터 다섯 자리마다 대표 이벤트가 세 번 나온다.
+    const bag=rows.filter(([n])=>n>=40).slice(0,5).map(([,type])=>type)
+    const common=bag.find(type=>bag.filter(x=>x===type).length===3)
+    assert.equal(theme.type,common,date)
+    assert.equal(theme.name,names[common-1])
+    assert.equal(theme.visit,visits[common-1])
+    const counts=totals[common-1]
+    counts[0]++
+    for(const [n,type] of rows)if(n<=150)counts[type]++
+  }
+  assert.equal(seaDays.length,3)
+  totals.forEach(([days,...counts],i)=>{
+    assert.ok(days>0)
+    assert.equal(counts.indexOf(Math.max(...counts)),i)
+    console.log(names[i],days,counts.map(x=>(x/days).toFixed(2)))
+  })
 })

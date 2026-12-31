@@ -44,6 +44,12 @@ function seedOf(day){
  const x=imul(Number(day.replaceAll('-','')),2654435761)
  return imul(x^x>>>16,2246822519)>>>0
 }
+const seaDays=[
+ {type:1,name:'고래 떼가 오는 날',visit:'고래가 자주 와요'},
+ {type:2,name:'바람 부는 날',visit:'회오리가 자주 와요'},
+ {type:3,name:'문어 소풍날',visit:'문어가 자주 와요'}
+]
+function seaDay(day=today()){return seaDays[seedOf(day)%3]}
 function course(day){
  let seed=seedOf(day),theme=seed%3+1
  function random(n){
@@ -192,6 +198,11 @@ button{cursor:pointer;color:#092e49;background:#fff9e6;border:2px solid #092e49;
 main .nav{background:#fff9e6;border:2px solid #092e49;min-width:44px;padding:4px 12px;box-shadow:0 3px #092e49}
 #learn{left:12px;top:8px}
 #ask{font-size:22px}
+#day{font-size:clamp(14px,4vw,17px);white-space:nowrap}
+#day span{display:inline-flex;align-items:center;gap:8px;background:#fff9e6ed;border:2px solid #092e49;border-radius:20px;padding:4px 12px;line-height:1.2}
+#day span::after{content:'';width:6px;height:6px;transform:rotate(45deg);border:solid #092e49;border-width:2px 2px 0 0}
+#pager{top:6px;right:12px;min-width:44px;min-height:44px;padding:0 14px;background:#fff9e6;border:2px solid #092e49;box-shadow:0 3px #092e49}
+#pageNo{position:absolute;top:6px;left:50%;transform:translateX(-50%);line-height:44px;font-weight:900;font-variant-numeric:tabular-nums;color:#092e49;z-index:5}
 #learn[hidden]+#ask{left:12px!important;max-width:66px!important;max-height:66px!important}
 #go{left:50%;transform:translateX(-50%);bottom:5%;background:#ffdb47;min-width:172px;font-size:21px}
 main button{position:absolute;background:none;border:0;padding:0;z-index:5}
@@ -568,6 +579,9 @@ img{min-height:0;max-height:70%;max-width:100%;object-fit:contain;-webkit-touch-
 <button class="nav" id="ask">?</button>
 <button id="rankHint" type="button" hidden>🏆 새 기록! 랭킹에 올리기</button>
 <button class="nav" id="rankBtn" aria-haspopup="dialog" aria-expanded="false">랭킹</button>
+<button id="day" hidden><span></span></button>
+<span id="pageNo" hidden aria-live="polite"></span>
+<button id="pager" hidden></button>
 <button class="nav" id="go" hidden></button>
 </main>
 <section hidden>
@@ -628,7 +642,7 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)').matches
 const {sin,cos,PI}=Math,tau=2*PI,clamp=x=>min(1,max(0,x))
 let c=canvas.getContext('2d'), W=0,H=0,L=0,S=0
 /* 상단 버튼 줄과 겹치지 않는 배지 자리: 버튼 사이 빈틈(데스크톱) 또는 버튼 줄 아래 둘째 줄(모바일) */
-let topSlot={gap:null,rowY:32,belowY:78}
+let topSlot={bottom:54,dayEdge:100}
 function measureTopSlot(){
  const cr=canvas.getBoundingClientRect()
  if(!S||!cr.width||!cr.height)return
@@ -638,7 +652,12 @@ function measureTopSlot(){
  const rb=rel(rankBtn),ab=rel(ask)
  const bottom=rs.reduce((m,r)=>max(m,r.b),0)
  const gap=rb&&ab&&ab.l>rb.r?{l:rb.r,r:ab.l,t:min(rb.t,ab.t),b:max(rb.b,ab.b)}:null
- topSlot={gap,rowY:gap?(gap.t+gap.b)/2:30/S,belowY:bottom+6/S+9}
+ const width=dayButton.hidden?168:Math.ceil($('#day span').getBoundingClientRect().width)+2
+ const inRow=gap&&(gap.r-gap.l)*S>=max(168,width)+12
+ const x=inRow?(gap.l+gap.r)/2:195
+ const y=inRow?(gap.t+gap.b)/2:bottom+23/S
+ topSlot={bottom,dayEdge:y+22/S}
+ place(dayButton,x-width/(2*S),y-22/S,width/S,44/S)
 }
 function resultLayout(){
  const reserved=60/S
@@ -914,7 +933,8 @@ function speaker(){
  pop()
 }
 const ask=$('#ask'),learn=$('#learn'),go=$('#go')
-let help=false,training=false
+const dayButton=$('#day'),pager=$('#pager'),pageNo=$('#pageNo')
+let help=false,training=false,guidePage=1
 function preview(){const p=$('#pv');if(p)p.setAttribute('data-s',help?'ask':training?'learn':'main')}
 function menu(practice){
  cancelCharge()
@@ -926,18 +946,40 @@ function menu(practice){
  preview();controls()
  canvas.focus()
 }
-ask.onclick=()=>{hideRankHint();help=!help;cancelCharge();post.hidden=help||shown==null;preview();controls()}
+function showGuide(page){
+ if(!rankPanel.hidden||!panel.hidden)return
+ hideRankHint()
+ cancelCharge()
+ help=!!page
+ guidePage=page||1
+ post.hidden=help||shown==null
+ preview()
+ controls()
+ if(!help)canvas.focus()
+}
+ask.onclick=()=>showGuide(help?0:1)
+dayButton.onclick=()=>{if(!game&&!training&&held==null)showGuide(2)}
+pager.onclick=()=>showGuide(3-guidePage)
 learn.onclick=()=>menu(!training)
 go.onclick=()=>menu(help)
 function controls(){
  const done=game?.lesson===6
- const key=[help,training,done,!!game,shown,store.all].join()
+ const current=!training&&!game&&!help&&held==null?seaDay():null
+ const key=[help,guidePage,current?.type,training,done,!!game,shown,store.all].join()
  if(controls.key===key)return
  controls.key=key
  learn.hidden=help||!!game&&!training
  ask.hidden=training||!!game&&shown==null
  sound.hidden=help
  rankBtn.hidden=training||help||!!game&&shown==null
+ dayButton.hidden=!current
+ if(current){
+  $('#day span').textContent=current.name
+  dayButton.ariaLabel='오늘의 바다, '+current.name+' 설명'
+ }
+ pager.hidden=pageNo.hidden=!help
+ pager.textContent=guidePage===1?'오늘의 바다 ›':'‹ 하는 법'
+ pageNo.textContent=guidePage+' / 2'
  go.hidden=!help&&!done
  learn.textContent=training?'그만':'연습'
  learn.style.background=training||store.all?cream:gold
@@ -947,11 +989,37 @@ function controls(){
  go.textContent=help?'연습 시작':'이제 진짜로!'
 }
 const hints=['','고래가 오면 과녁이 넓어져요','회오리! 세 번 빨라져요','문어가 한 번 높이 띄워요','세 번은 천천히 튀어요']
+function seaRow(day,t,selected,summary=false){
+ if(selected)box(-166,-50,332,100,20,gold,ink,3)
+ group(-105,5,selected?.54:.49)
+ if(day.type===2)oval(0,-12,78,75,'#297a98')
+ animal(day.type,t)
+ pop()
+ label((summary?'오늘은 ':'')+day.name,49,-15,summary?18:22)
+ label(day.visit,49,17,18,'#15576b')
+ if(selected&&!summary){
+  box(103,-60,54,26,12,ink)
+  label('오늘',130,-47,15,white)
+ }
+}
 function guide(t){
  sea(0,t)
- group(195,H/2-6,min(1,H/715))
- const w=182,h=min(350,max(252,H*.36))
+ const days=guidePage===2
+ group(195,H/2-6,days?1:min(1,H/715))
+ const w=182,h=days?min(350,H*.34):min(350,max(243,H*.36))
  box(-w,-h,w*2,2*h,25,cream,ink,4)
+ if(days){
+  bold('오늘의 바다',0,-h+42,31,gold,6)
+  label('날마다 자주 오는 친구가 달라져요',0,-h+88,18)
+  const current=seaDay()
+  for(const [i,day] of seaDays.entries()){
+   group(0,-h+124+(i+.5)*(2*h-142)/3)
+   seaRow(day,t,current===day)
+   pop()
+  }
+  pop()
+  return
+ }
  label('따로 누르는 아이템은 없어요.',0,-h+28,20)
  label('늘 과녁에 맞춰 톡!',0,-h+56,24,'#007265')
  const rows=[
@@ -983,43 +1051,47 @@ function guide(t){
 }
 function trained(t){
  sea(0,t)
- bold('연습 끝!',195,H*.23,40,gold)
- stone(195,H*.48,1.65,0,2,t)
- bold('문어 성공! 힘 +1',195,H*.69,24)
+ bold('연습 끝!',195,H*.195,40,gold)
+ stone(195,H*.37,1.48,0,2,t)
+ bold('문어 성공! 힘 +1',195,H*.515,23)
+ group(195,H*.69)
+ seaRow(seaDay(),t,true,true)
+ pop()
 }
 function intro(t){
  sea(0,t)
  const charging=held!=null&&(!retry||t-held>=C.retryHold)
  const q=charging?power(t-held):0
  const y=H*.625
- /* 날씨 배지·연습 카운터는 상단 버튼과 겹치지 않는 자리에 그린다. 버튼 사이 빈틈에 가장 긴 문구가 들어가면 그곳에, 아니면 버튼 줄 아래 둘째 줄 중앙에. */
- const wtext=training?'연습  1 / 5':['고래 떼가 오는 날','바람 부는 날','문어 소풍날'][seedOf(today())%3]
- c.font='900 18px system-ui, sans-serif'
- const wNeed=max(c.measureText('고래 떼가 오는 날').width,c.measureText('연습  1 / 5').width)
- const g=topSlot.gap,inRow=!!g&&wNeed<=g.r-g.l-16/S
- const wX=inRow?(g.l+g.r)/2:195,wY=inRow?topSlot.rowY:topSlot.belowY
- label(wtext,wX,wY,18)
  if(training){
-  bold('돌 던지기',195,H*.205,43,gold)
+  label('연습  1 / 5',195,topSlot.bottom+6/S+9,18)
+  bold('돌 던지기',195,H*.218,41,gold)
   bold('흰 선에서 떼면 파워 스타트!',195,H*.31,20)
  }else{
- /* 짧은 화면에서 둘째 줄 배지가 로고와 닿지 않도록 로고를 필요한 만큼만 내린다. */
- const tSc=min(1,H/785),tY=max(H*.227,wY+11.5+6+100*tSc)
- group(195,tY,tSc,-.065)
- for(let s of [-1,1]){
-  group(s*109,-26,s,0,1)
-  draw('M0 17Q7-34 36-33Q54-27 35-12Q9-3 0 17',aqua,ink,4)
-  oval(43,4,8,7,white,ink)
-  shine(-6,-46,12,gold)
+  const room=max(50,y-166-topSlot.dayEdge)
+  if(room<122){
+   group(195,topSlot.dayEdge+room/2,min(W/465,room/105),-.04)
+   bold('퐁퐁',-126,0,71,gold,12)
+   bold('물수제비',70,1,62,cream,12)
+  }else{
+   const tSc=min(1,H/785,room/200)
+   const tY=max(H*.227,topSlot.dayEdge+100*tSc)
+   group(195,tY,tSc,-.065)
+   for(let s of [-1,1]){
+    group(s*109,-26,s,0,1)
+    draw('M0 17Q7-34 36-33Q54-27 35-12Q9-3 0 17',aqua,ink,4)
+    oval(43,4,8,7,white,ink)
+    shine(-6,-46,12,gold)
+    pop()
+   }
+   for(let s of [-1,1]){
+    group(49*s,-34,1,.13*s)
+    bold('퐁',0,0,104,gold,14)
+    pop()
+   }
+   bold('물수제비',0,52,76,cream,14)
+  }
   pop()
- }
- for(let s of [-1,1]){
-  group(49*s,-34,1,.13*s)
-  bold('퐁',0,0,104,gold,14)
-  pop()
- }
- bold('물수제비',0,52,76,cream,14)
- pop()
  }
  oval(195,y,92,14,'#03386055')
  oval(195,y,104,19,null,white,4)
@@ -1988,7 +2060,11 @@ cardRankView.onclick=()=>rankState==='error'?loadRanking():openRank()
 retryRank.onclick=loadRanking
 rankClose.onclick=closeRank
 rankPanel.addEventListener('click',e=>{if(e.target===rankPanel)closeRank()})
-doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&!rankPanel.hidden)closeRank()})
+doc.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return
+ if(!rankPanel.hidden)closeRank()
+ else if(help)showGuide(0)
+})
 doc.addEventListener('securitypolicyviolation',e=>{
  if(webRun&&e.effectiveDirective==='connect-src'&&e.disposition==='enforce'){
   rankState='web'
